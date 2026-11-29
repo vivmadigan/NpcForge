@@ -30,7 +30,8 @@ builder.Services.AddSingleton(new ModelChoice(provider, model, provider == "stan
         offline: builder.Configuration[ModelClients.OfflineVariable] == "1")));
 
 builder.Services.AddSingleton(services => new Forge(
-    services.GetRequiredService<ModelChoice>(), seed, services.GetRequiredService<ICharacterStore>()));
+    services.GetRequiredService<ModelChoice>(), seed, services.GetRequiredService<ICharacterStore>(),
+    services.GetRequiredService<ILogger<Forge>>()));
 
 // Every tone the dice can roll needs a file in the skill folder, and so does every field a scene can
 // leave out. A gap stops the API here, before an interview is paid for and not when a roll lands on it

@@ -13,7 +13,7 @@ public sealed record ModelChoice(string Provider, string Model, Func<IChatClient
 // The forge: every interview and every kept draft, in memory until the process stops (ADR-019,
 // decision 3). Nothing expires. The routes are thin and every rule of the interview, the roll and the
 // save is the core's, called as the console calls it.
-public sealed class Forge(ModelChoice model, int? seed, ICharacterStore store)
+public sealed class Forge(ModelChoice model, int? seed, ICharacterStore store, ILogger<Forge> log)
 {
     // Made once and kept. PublicationOnly does not cache a factory that throws, so a key set after a
     // refusal is found on the next try without a restart.
@@ -61,8 +61,10 @@ public sealed class Forge(ModelChoice model, int? seed, ICharacterStore store)
             return Problems.Of(StatusCodes.Status503ServiceUnavailable, "No model to call", fault.Message);
         }
 
+        // The id comes first, so the run's own lines, the dice line and the reading of the scene among
+        // them, are logged under it.
         var id = NewId();
-        var run = new CharacterRun(client, model.Provider, model.Model, seed, new ApiReport());
+        var run = new CharacterRun(client, model.Provider, model.Model, seed, new ApiReport(log, id));
         switch (await run.ReadAsync(scene, ct))
         {
             case Read.Drafted drafted:

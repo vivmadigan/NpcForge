@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;                // ConfigureTestServices
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using NpcForge.Api;
 
 namespace NpcForge.Tests;
@@ -175,6 +176,46 @@ public class ForgeApiTests : IDisposable
         for (var at = 0; at < coreLog.Requests.Count; at++)
             Assert.True(coreLog.Requests[at] == apiLog.Requests[at],
                 $"Model call {at + 1} differs.\nconsole: {coreLog.Requests[at]}\nAPI: {apiLog.Requests[at]}");
+    }
+
+    // ADR-021, decision 8: the API's trace goes to its log, each line under the id of the interview that wrote
+    // it, so two interviews running at once can be told apart. The scenes differ in length and the writer
+    // traces that length, so a line is known to belong to an interview by what it says, not by its id alone.
+    [Fact]
+    public async Task Two_interviews_log_each_their_own_trace_lines_under_their_own_id()
+    {
+        var log = new CapturedLog();
+        using var api = new ForgeHost(NewSavesPath(), builder =>
+        {
+            builder.UseSetting(ForgeSettings.Seed, Seed.ToString());
+            builder.ConfigureTestServices(services => services.AddSingleton<ILoggerProvider>(log));
+        });
+        var client = api.CreateClient();
+        var longer = Scene + " She smiles.";
+        var first = Text(await AnswerEverything(client, await Start(client)), "interview")!;
+        var second = Text(await AnswerEverything(client, await Start(client, longer)), "interview")!;
+
+        await Task.WhenAll(Roll(client, first), Roll(client, second));
+
+        var logged = log.Entries.Where(entry => entry.Category == typeof(Forge).FullName).Select(entry => entry.Message).ToList();
+        Assert.NotEmpty(logged);
+        Assert.All(logged, message => Assert.True(
+            message.StartsWith(first + " ") || message.StartsWith(second + " "), $"A trace line with no interview's id: {message}"));
+
+        List<string> LinesOf(string id) => [.. logged.Where(message => message.StartsWith(id + " ")).Select(message => message[(id.Length + 1)..])];
+        var firstLines = LinesOf(first);
+        var secondLines = LinesOf(second);
+        Assert.Contains($"[app] scene sent ({Scene.Length} chars)", firstLines);
+        Assert.DoesNotContain($"[app] scene sent ({longer.Length} chars)", firstLines);
+        Assert.Contains($"[app] scene sent ({longer.Length} chars)", secondLines);
+        Assert.DoesNotContain($"[app] scene sent ({Scene.Length} chars)", secondLines);
+        // What was traced while the scene was read, before any roll, carries the id too: the id is made
+        // before the run.
+        foreach (var lines in new[] { firstLines, secondLines })
+        {
+            Assert.Single(lines, $"[app] dice: seed {Seed}");
+            Assert.Single(lines, line => line.StartsWith("[interview] "));
+        }
     }
 
     // ADR-019, decision 3: a draft is saved once, by construction. Two saves at once, as a double click
