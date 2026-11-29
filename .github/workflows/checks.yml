@@ -1,0 +1,57 @@
+# The free suites, on Linux, for every pull request (ADR-021, decision 6). Nothing here deploys, holds a
+# secret or reaches a paid model: the .NET tests point every console they start at a dead proxy, and the
+# pages' tests run the API on its stand-in model. The site will run on Linux, and the tests were written
+# on Windows, so this is where a Windows-only assumption shows.
+name: checks
+
+on:
+  pull_request:
+
+# A pull request's workflow never needs more than to read the code.
+permissions:
+  contents: read
+
+# A new push to a pull request makes the run on the old commit worthless, so it stops.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    name: .NET suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # global.json keeps the repo on SDK 10. The runner image also carries SDK 11, and without
+      # global.json `dotnet` picks the newest.
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      # The log says which SDK built it.
+      - run: dotnet --info
+      - run: dotnet build
+      - run: dotnet test --no-build
+
+  pages:
+    name: Pages suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: NpcForge.Web
+    steps:
+      - uses: actions/checkout@v7
+      # The pages' tests start NpcForge.Api (playwright.config.ts), so they need the .NET SDK as well.
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: dotnet --info
+      - run: npm ci
+      # The system libraries Chromium needs are not on the runner. `npm test` installs the browser
+      # itself (pretest), but never the libraries.
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
