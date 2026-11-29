@@ -9,13 +9,13 @@ const saves: Record<string, { text: string; name?: { syllables: string[]; family
 // the page, in order, with none added.
 const words = (text: string) => text.match(/[\p{L}\p{N}]+/gu) ?? [];
 
-// The API's saves are a copy of the same file the made-up saves are, so the page would show the same
+// The API's database is seeded from the same file the made-up saves are, so the page would show the same
 // words if it never asked the API. Each test waits for the API's answer, so a page that reads
 // made-up data instead fails here (ADR-019 decision 8).
 const answered = (path: string) => (response: { url(): string; ok(): boolean }) =>
   new URL(response.url()).pathname === path && response.ok();
 
-// Other tests save to the same copy while these run, so no test here holds a total (ADR-019,
+// Other tests save to the same database while these run, so no test here holds a total (ADR-019,
 // "Consequences"). The header and the list each ask for the saves, and a save can land between the
 // two answers, so the list holds every row of the answer waited for, and may hold more.
 test('the saved list shows every save the API sent, and the 16 seeded ones', async ({ page }) => {
