@@ -62,7 +62,22 @@ export const namedStates: Record<string, NamedState> = {
     state: { kind: 'confirm', scene: marketScene, interview: 'market', entries: marketFields },
   },
   'forge-turned-down': { page: 'forge', path: '/', state: { kind: 'turned-down', scene: bakeryScene } },
-  'forge-writing': { page: 'forge', path: '/', state: { kind: 'writing', scene: bakeryScene, interview: 'bakery' } },
+  // The three steps of a roll, each as the page shows it while that step is happening.
+  'forge-rolling': {
+    page: 'forge',
+    path: '/',
+    state: { kind: 'writing', scene: bakeryScene, interview: 'bakery', step: 'rolling' },
+  },
+  'forge-naming': {
+    page: 'forge',
+    path: '/',
+    state: { kind: 'writing', scene: bakeryScene, interview: 'bakery', step: 'naming' },
+  },
+  'forge-writing': {
+    page: 'forge',
+    path: '/',
+    state: { kind: 'writing', scene: bakeryScene, interview: 'bakery', step: 'writing' },
+  },
   'forge-written': {
     page: 'forge',
     path: '/',
