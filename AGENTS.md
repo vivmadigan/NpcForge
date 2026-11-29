@@ -87,8 +87,9 @@ implementation and `haiku` for cheap checks. pstack's defaults name Fable; the m
   Roll, save, load and list are plain core methods, never an `AIFunction` in a tool list. The
   writer's one tool is `Archetypes.Lookup`. A tool the model can see is a tool it can skip.
   (`CharacterRun.WriterTools`)
-- **The core never writes to stdout or reads stdin; the banned list holds it.** Stdout is the
-  answer. Traces go to stderr.
+- **The core never writes to the console or reads stdin; the banned list holds it.** Stdout is the
+  answer. The core hands each trace line to the run's `IRunReport`, and each front end says where the
+  lines go: the console to stderr.
 - **One core, called in-process.** `NpcForge.Core` holds every rule the front ends share: the dice,
   the brief, the namer, the writer, the interview and the save rules. The console calls it
   in-process, and so does the website's API (`NpcForge.Api`, epic 14). The core references only .NET and
@@ -111,8 +112,9 @@ implementation and `haiku` for cheap checks. pstack's defaults name Fable; the m
 - No abstraction until there are two things to abstract, with one exception: a port, an interface
   the core declares because what is behind it lives outside the process. There are two,
   `IChatClient` (the model) and `ICharacterStore` (one person's saves), and each new one needs an ADR
-  and a second implementation that passes the same tests. Dice, the clock, traces and skill text are
-  not ports. `IToolSource` is the loop's seam, not a port.
+  and a second implementation that passes the same tests. Dice, the clock and skill text are not ports.
+  `IToolSource` is the loop's seam, and `IRunReport` is where a run's trace goes. Both are seams inside
+  the process, not ports.
 - One core, the adapters two front ends share, and front ends around them. An adapter one front end
   uses stays in that front end. A rule both front ends need goes in `NpcForge.Core`; an adapter to
   the outside world that both need goes in `NpcForge.Adapters`, which references the core and the
