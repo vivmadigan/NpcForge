@@ -70,8 +70,8 @@ public sealed class CharacterRun
     {
         try
         {
-            return await SceneInterview.RunAsync(_cap, _options, Dice.Fields, gm, screen, _report, ct) is { } told
-                ? new Interviewed.Told(new Ask(told.RollArguments, told.Scene))
+            return await SceneInterview.RunAsync(_cap, _options, Dice.Fields, gm, screen, _report, ct) is { } ask
+                ? new Interviewed.Told(ask)
                 : new Interviewed.NotYes();
         }
         catch (SpendingCapReachedException stop)

@@ -29,7 +29,8 @@ end (ADR-019, `AdaptersReferenceTests`). An adapter only one front end uses stay
 Inside the core, folders follow the domain: `Brief`, `Interview`, `Writing`, `Loop`, `Saves`.
 `CoreReferenceTests` and the core's `BannedSymbols.txt` hold the core's edge: it references only .NET
 and Microsoft.Extensions.AI.Abstractions, never touches the console (its trace goes to the `IRunReport`
-it is given), and reads no file but the bundled skills, through `SkillFiles`. `NpcForge.Web` reaches the core only through `NpcForge.Api`.
+it is given), and reads no file but the bundled skills, through `SkillFiles`. `NpcForge.Web` reaches the
+core only through `NpcForge.Api`.
 Until epic 5 the dice and the saves lived in an MCP server the console started; ADR-016 records the
 switch.
 

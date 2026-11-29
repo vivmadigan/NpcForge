@@ -391,7 +391,7 @@ public class SceneInterviewTests(ITestOutputHelper output)
             ["field"] = field, ["value"] = value, ["quote"] = quote,
         });
 
-    private static async Task<(Told? Told, string Screen)> Interview(IChatClient model, string typed)
+    private static async Task<(Ask? Told, string Screen)> Interview(IChatClient model, string typed)
     {
         var screen = new StringWriter { NewLine = "\n" };
         var told = await SceneInterview.RunAsync(
