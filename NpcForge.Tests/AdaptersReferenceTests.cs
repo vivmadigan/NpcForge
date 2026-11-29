@@ -27,9 +27,12 @@ public class AdaptersReferenceTests
                 .Where(element => ReferenceKinds.Contains(element.Name.LocalName) && element.Attribute("Include") is not null)
                 .Select(element => (File: file, Kind: element.Name.LocalName, Include: element.Attribute("Include")!.Value)))
             .ToList();
+        // A project file writes its paths with backslashes and MSBuild reads them so on every system, but
+        // Path.Combine on Linux takes a backslash for part of a file name, so the include is turned into
+        // this system's path first.
         bool IsTheCore((string File, string Kind, string Include) reference) =>
             reference.Kind == "ProjectReference"
-            && string.Equals(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(reference.File)!, reference.Include)), Path.GetFullPath(CoreProject), StringComparison.OrdinalIgnoreCase);
+            && string.Equals(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(reference.File)!, reference.Include.Replace('\\', Path.DirectorySeparatorChar))), Path.GetFullPath(CoreProject), StringComparison.OrdinalIgnoreCase);
 
         var others = references.Where(reference => !IsTheCore(reference))
             .Select(reference => $"{Path.GetRelativePath(ConsoleProcess.RepoRoot, reference.File)} has {reference.Kind} '{reference.Include}'")
