@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;                // ConfigureTestServices
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using NpcForge.Api;
 
@@ -139,9 +138,9 @@ public class ForgeApiTests : IDisposable
         Assert.Equal(StandInChatClient.Sheet, Text(opened, "sheet"));
     }
 
-    // ADR-019, decision 10: one seed and one scene, through the core as Program.cs calls it and through the
-    // API, and every request each side sends a model is the same, in order. A difference here is the
-    // website sending a model something the console would not.
+    // ADR-019, decision 10: one seed and one scene, through a CharacterRun used as Program.cs uses it and
+    // through the API, and every request each side sends a model is the same, in order. A difference here
+    // is the website sending a model something the console would not.
     [Fact]
     public async Task The_API_sends_a_model_the_requests_the_console_sends_for_the_same_seed_and_scene()
     {
@@ -149,17 +148,14 @@ public class ForgeApiTests : IDisposable
         // page sends, and a request that went untrimmed would differ.
         var typed = "  " + Scene + "  ";
 
-        // Through the core, as Program.cs wires it: the recorder where RecordingChatClient sits, the cap
-        // outside it, one options object for the interview and every roll, one Dice.
+        // The console's way: the whole interview, then two rolls on the one run, over the recorder where
+        // RecordingChatClient sits.
         var coreLog = new RequestLog(new StandInChatClient());
-        IChatClient client = new SpendingCap(coreLog, SpendingCap.TokensPerSession);
-        var options = ModelOptions.New(Model);
-        var dice = new Dice(Seed);
+        var run = new CharacterRun(coreLog, "stand-in", Model, Seed);
         var gm = new StringReader(typed + "\n" + string.Concat(Asked.Select(field => TypedFor(field.Name) + "\n")) + "yes\n");
-        var told = await SceneInterview.RunAsync(client, options, Dice.Fields, gm, TextWriter.Null, CancellationToken.None);
-        var ask = new Ask(told!.RollArguments, told.Scene, "stand-in");
-        await CharacterRun.RollAndWriteAsync(client, options, dice, ask, CancellationToken.None);
-        await CharacterRun.RollAndWriteAsync(client, options, dice, ask, CancellationToken.None);
+        var told = Assert.IsType<Interviewed.Told>(await run.InterviewAsync(gm, TextWriter.Null, CancellationToken.None));
+        await run.RollAndWriteAsync(told.Ask, CancellationToken.None);
+        await run.RollAndWriteAsync(told.Ask, CancellationToken.None);
 
         // Through the API, with the same seed: the start, the answers and two rolls.
         var apiLog = new RequestLog(new StandInChatClient());
