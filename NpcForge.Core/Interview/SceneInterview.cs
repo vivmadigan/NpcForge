@@ -6,7 +6,7 @@ namespace NpcForge;
 // The scene interview (ADR-007): greet the GM, read the scene in one go, let a model record what the
 // scene says through record_answer, show every field with its label and words, and hand back the
 // scene and roll_character's arguments only after the GM types yes. It never rolls. It holds no dice and
-// no store, so it cannot roll, save or load: that is CharacterRun's job, after the yes.
+// no store, so it cannot roll, save or load: CharacterRun rolls and saves, after the yes, and the front end loads.
 public static class SceneInterview
 {
     public const string Greeting =

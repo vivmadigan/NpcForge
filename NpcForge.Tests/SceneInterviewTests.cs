@@ -313,6 +313,8 @@ public class SceneInterviewTests(ITestOutputHelper output)
             Assert.True(run.ExitCode == 1, $"Exit code {run.ExitCode}.\n{run.Stderr}");
             Assert.Matches(@"(?m)^\[app\] stopped: Spending cap reached: .* Nothing was saved\.\s*$", run.Stderr);
             Assert.DoesNotContain("Unhandled", run.Stderr);
+            // The interview started and never reached its confirmation.
+            Assert.Contains(SceneInterview.Greeting, run.Stderr);
             Assert.DoesNotContain(SceneInterview.Question, run.Stderr);
             Assert.DoesNotContain("[app] brief", run.Stderr);
             Assert.Equal("", run.Stdout.Trim());
@@ -432,7 +434,7 @@ public class SceneInterviewTests(ITestOutputHelper output)
             ["field"] = field, ["value"] = value, ["quote"] = quote,
         });
 
-    private static async Task<(Ask? Told, string Screen)> Interview(IChatClient model, string typed)
+    private static async Task<(Ask? Ask, string Screen)> Interview(IChatClient model, string typed)
     {
         var screen = new StringWriter { NewLine = "\n" };
         var told = await SceneInterview.RunAsync(
