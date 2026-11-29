@@ -3,9 +3,9 @@ namespace NpcForge;
 // How each step of a CharacterRun can end, one closed record for each step (ADR-021, decision 7). A case
 // is one way it ends, so a front end names every ending, and a stop is never an exception that crosses
 // this seam. A case carries the text a front end shows. A fault is still an exception: a dropped
-// connection, a missing key, the offline stop. The private constructor is what keeps each set closed:
-// only the cases nested here can derive. C# cannot check that a switch names every case, so each front
-// end ends its switch with an arm that throws.
+// connection, a missing key, the offline stop. The private constructor keeps a case from being added
+// anywhere but here by accident. C# cannot check that a switch names every case, so each front end ends
+// its switch with an arm that throws.
 
 // The model's turns over a scene, with no GM (CharacterRun.ReadAsync): the draft the scene made, or the
 // spending cap's stop.

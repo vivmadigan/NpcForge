@@ -148,7 +148,7 @@ var report = new ConsoleReport();
 // ChatAgent.WriteAsync a normal run uses. It saves nothing, and asks before any model call. It keeps its
 // own wiring, because only the console uses it: its own spending cap, options and dice, and the same dice
 // line a run opens with. The dice refuse a field they cannot read, before any die is cast and before the
-// writer is called, and the lab lets that through (ADR-013, decision 7).
+// writer is called, and the lab lets that through (ADR-016, decision 2).
 if (run.Lab is not null)
 {
     var labDice = new Dice(seed);
@@ -217,14 +217,16 @@ else
 }
 
 // Roll, show, ask; "again" goes round. Every roll uses this run's one Dice and one cap, so under --seed
-// the next roll takes the next dice and the characters come out the same every time.
-while (true)
+// the next roll takes the next dice and the characters come out the same every time. The loop names
+// "again", so no other answer can go round into another roll, which is a paid call.
+Draft draft;
+Keep keep;
+do
 {
     // Roll, name and write are one step (CharacterRun): the app rolls the dice itself, prints the brief,
     // then the namer names the character and the writer writes it. Only a written character goes on to
-    // the question; every other ending stops the run here. Each section ends in a break, a return or a
-    // throw, so no ending can fall into another roll, which is a paid call.
-    Draft draft;
+    // the question; every other ending stops the run here. An ending that forgot to leave would reach the
+    // next line with no draft, which does not compile.
     switch (await characterRun.RollAndWriteAsync(ask, CancellationToken.None))
     {
         case Rolled.Written written:
@@ -246,40 +248,41 @@ while (true)
     }
     Console.WriteLine(draft.Written.Text);
 
-    // Keep: the GM chooses, in every run (ADR-013, decisions 1 and 2). Only "save" saves, so only
-    // the character on the screen when the GM types it is saved.
-    switch (await KeepQuestion.AskAsync(Console.In, Console.Error, CancellationToken.None))
-    {
-        case Keep.Again:
-            continue;
-        case Keep.Save:
-            int savedAs;
-            try
-            {
-                savedAs = await CharacterRun.SaveAsync(saves, draft, CancellationToken.None);
-            }
-            catch (InvalidDataException ex)
-            {
-                // The character was written and shown, and the file it would join will not parse,
-                // so nothing is written over it (ADR-015, decision 4).
-                Console.Error.WriteLine($"[app] not saved: {ex.Message}");
-                Environment.ExitCode = 1;
-                return;
-            }
-            // Where, when this run chose the file, so a save in a temp file can be found.
-            Console.Error.WriteLine(charactersPath is null
-                ? $"[app] saved as {savedAs}"
-                : $"[app] saved as {savedAs} in {charactersPath}");
+    // Keep: the GM chooses, in every run (ADR-013, decisions 1 and 2).
+    keep = await KeepQuestion.AskAsync(Console.In, Console.Error, CancellationToken.None);
+}
+while (keep == Keep.Again);
+
+// Only "save" saves, so only the character on the screen when the GM types it is saved.
+switch (keep)
+{
+    case Keep.Save:
+        int savedAs;
+        try
+        {
+            savedAs = await CharacterRun.SaveAsync(saves, draft, CancellationToken.None);
+        }
+        catch (InvalidDataException ex)
+        {
+            // The character was written and shown, and the file it would join will not parse,
+            // so nothing is written over it (ADR-015, decision 4).
+            Console.Error.WriteLine($"[app] not saved: {ex.Message}");
+            Environment.ExitCode = 1;
             return;
-        case Keep.Leave:
-            Console.Error.WriteLine("[app] not saved");
-            return;
-        case Keep.EndOfInput:
-            Console.Error.WriteLine("[app] not saved: end of input");
-            return;
-        default:
-            throw new UnreachableException();
-    }
+        }
+        // Where, when this run chose the file, so a save in a temp file can be found.
+        Console.Error.WriteLine(charactersPath is null
+            ? $"[app] saved as {savedAs}"
+            : $"[app] saved as {savedAs} in {charactersPath}");
+        return;
+    case Keep.Leave:
+        Console.Error.WriteLine("[app] not saved");
+        return;
+    case Keep.EndOfInput:
+        Console.Error.WriteLine("[app] not saved: end of input");
+        return;
+    default:
+        throw new UnreachableException();
 }
 
 // The two stops, worded once. Exit code 1 and no stack trace: the run was stopped on purpose, not by a
