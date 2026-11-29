@@ -124,7 +124,7 @@ export function ForgePage({
   }
   async function roll(scene: string, interview: InterviewId) {
     setState({ kind: 'writing', scene, interview, from: leaving() });
-    await settle(scene, async () => afterRoll(scene, interview, await rollAndWrite(interview)));
+    await settle(scene, async () => afterRoll(scene, interview, await rollAndWrite(interview, () => {})));
   }
   async function keep(scene: string, interview: InterviewId, character: Written) {
     await settle(

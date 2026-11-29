@@ -1,9 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.ServerSentEvents;                  // SseParser
+using System.Runtime.CompilerServices;              // EnumeratorCancellation
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;                     // ProblemDetails
 using Microsoft.AspNetCore.TestHost;                // ConfigureTestServices
+using Microsoft.Extensions.AI;                      // IChatClient
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;    // NullLogger
 using NpcForge.Api;
 
 namespace NpcForge.Tests;
@@ -72,8 +77,44 @@ public class ForgeApiTests : IDisposable
         return step;
     }
 
-    private static async Task<JsonElement> Roll(HttpClient client, string interview) =>
-        await Ok(await client.PostAsync($"/api/interviews/{interview}/characters", null));
+    // A roll's events as they come. Disposing the enumerator before the end is the tab closing.
+    private static async IAsyncEnumerable<SseItem<string>> RollEvents(
+        HttpClient client, string interview, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/interviews/{interview}/characters");
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
+        await using var body = await response.Content.ReadAsStreamAsync(ct);
+        await foreach (var item in SseParser.Create(body).EnumerateAsync(ct))
+            yield return item;
+    }
+
+    // An event's type and the one word that says which it is: "step naming", "result written", "failed 500".
+    private static string Shown(SseItem<string> item)
+    {
+        var data = JsonDocument.Parse(item.Data).RootElement;
+        var word = item.EventType switch { "step" => "step", "result" => "kind", "failed" => "status", _ => throw new ArgumentException(item.EventType) };
+        return $"{item.EventType} {data.GetProperty(word)}";
+    }
+
+    // How long a test waits for what it says must come.
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
+
+    private static async Task<string> Next(IAsyncEnumerator<SseItem<string>> events)
+    {
+        var moved = events.MoveNextAsync().AsTask();
+        if (await Task.WhenAny(moved, Task.Delay(Limit)) != moved)
+            return "nothing came";
+        return await moved ? Shown(events.Current) : "the end";
+    }
+
+    private static async Task<JsonElement> Roll(HttpClient client, string interview)
+    {
+        var last = (await RollEvents(client, interview).ToListAsync())[^1];
+        Assert.Equal("result", last.EventType);
+        return JsonDocument.Parse(last.Data).RootElement;
+    }
 
     // Done when: a scene, a question, its answer, the confirmation, a roll, a save, the list and a load.
     [Fact]
@@ -436,7 +477,189 @@ public class ForgeApiTests : IDisposable
         Assert.Contains(ForgeSettings.Provider, refused.Message);
     }
 
-    // No name followed the dice: a 200 with the page's no-name body, the namer's own reason, and no
+    // ADR-021, decisions 8 and 9: each step is read while the model call it names is still held, so the
+    // page hears a step as it begins and not when the roll is over.
+    [Fact]
+    public async Task A_rolls_steps_are_read_one_by_one_while_the_model_is_still_at_work_and_the_result_comes_last()
+    {
+        var model = new HeldChatClient(new StandInChatClient());
+        using var api = new ForgeHost(NewSavesPath(), builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => model))));
+        var client = api.CreateClient();
+        var interview = Text(await AnswerEverything(client, await Start(client)), "interview")!;
+        model.Holding = true;
+
+        var events = RollEvents(client, interview).GetAsyncEnumerator();
+
+        Assert.Equal("step rolling", await Next(events));
+        Assert.Equal("step naming", await Next(events));
+        (await model.NextAsync()).Release();                // the namer's name
+        (await model.NextAsync()).Release();                // the namer's last word
+        Assert.Equal("step writing", await Next(events));
+        (await model.NextAsync()).Release();                // the writer's sheet
+        Assert.Equal("result written", await Next(events));
+        Assert.Equal("the end", await Next(events));
+    }
+
+    // ADR-021, decision 8: a fault after the first event is a `failed` event with the problem the host would
+    // have answered. The host never sees it, so the forge logs it, under the interview's id. The exception's
+    // own words stay in the log. The fault here is a model's timeout, because .NET throws one as a
+    // cancellation, and it must not be taken for the reader leaving.
+    [Fact]
+    public async Task A_fault_after_the_first_event_is_a_failed_500_that_is_logged_and_the_next_roll_works()
+    {
+        var model = new HeldChatClient(new StandInChatClient());
+        var log = new CapturedLog();
+        using var api = new ForgeHost(NewSavesPath(), builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(new ModelChoice("stand-in", Model, () => model));
+            services.AddSingleton<ILoggerProvider>(log);
+        }));
+        var client = api.CreateClient();
+        var interview = Text(await AnswerEverything(client, await Start(client)), "interview")!;
+        var fault = new TaskCanceledException("the model's own words");
+        model.Holding = true;
+
+        var rolling = RollEvents(client, interview).ToListAsync().AsTask();
+        (await model.NextAsync()).Release();
+        (await model.NextAsync()).Release();
+        (await model.NextAsync()).Fail(fault);              // the writer's call
+        var events = await rolling.WaitAsync(Limit);
+
+        Assert.Equal(["step rolling", "step naming", "step writing", "failed 500"], events.Select(Shown));
+        var problem = JsonDocument.Parse(events[^1].Data).RootElement;
+        Assert.Equal("Internal Server Error", Text(problem, "title"));
+        Assert.DoesNotContain(fault.Message, events[^1].Data);
+        var logged = Assert.Single(log.Entries, entry => entry.Level == LogLevel.Error);
+        Assert.StartsWith(interview + " ", logged.Message);
+        Assert.Same(fault, logged.Exception);
+
+        model.LetGo();
+        Assert.Equal("written", Text(await Roll(client, interview), "kind"));
+    }
+
+    // A forge, and an interview of the real run and the real dice, for what no request can be made to reach.
+    private static async Task<(Forge, Forge.Interview)> OffTheWire(IChatClient model)
+    {
+        var forge = new Forge(new ModelChoice("stand-in", Model, () => model), Seed, new InMemoryCharacterStore(), NullLogger<Forge>.Instance);
+        var report = new ApiReport(NullLogger.Instance, "off the wire");
+        var run = new CharacterRun(model, "stand-in", Model, Seed, report);
+        var read = Assert.IsType<Read.Drafted>(await run.ReadAsync(Scene, CancellationToken.None));
+        return (forge, new Forge.Interview(run, report, read.Draft));
+    }
+
+    // ADR-021, decision 8: today's 422, past the rolling step, so it is a `failed` event. No interview hands
+    // the dice arguments they refuse, so this one is made here.
+    [Fact]
+    public async Task A_roll_the_dice_refuse_is_a_failed_422_after_the_rolling_step()
+    {
+        var (forge, interview) = await OffTheWire(new StandInChatClient());
+        var noArguments = new Dictionary<string, object?>();
+        var reason = Assert.Throws<RollRefusedException>(() => new Dice(Seed).Roll(noArguments)).Reason;
+
+        var events = await forge.RollEvents(interview, new Ask(noArguments, null), CancellationToken.None).ToListAsync();
+
+        Assert.Equal(["step", "failed"], events.Select(item => item.EventType));
+        Assert.Equal(new RollStep("rolling"), events[0].Data);
+        var problem = Assert.IsType<ProblemDetails>(events[1].Data);
+        Assert.Equal(((int)HttpStatusCode.UnprocessableEntity, reason), (problem.Status, problem.Detail));
+    }
+
+    // ADR-021, decision 8: the report is the interview's, so a roll that waits for another must not point
+    // the steps at its own stream yet. Two requests get here together only by a race, because the second
+    // waits in RollAsync once the first holds the gate, so the two streams are read directly.
+    [Fact]
+    public async Task Two_rolls_at_once_on_one_interview_each_hear_only_their_own_steps()
+    {
+        var model = new HeldChatClient(new StandInChatClient());
+        var (forge, interview) = await OffTheWire(model);
+        while (interview.Draft.NextQuestion is { } field)
+            interview.Draft.Answer(TypedFor(field.Name));
+        var ask = new Ask(interview.Draft.RollArguments(), interview.Draft.Scene);
+        static string Heard(SseItem<object> item) => item.Data is RollStep step ? step.Step : item.EventType;
+        model.Holding = true;
+        var first = forge.RollEvents(interview, ask, CancellationToken.None).ToListAsync().AsTask();
+        await model.NextAsync();                            // the namer's call
+
+        // Runs as far as the gate before it returns, so nothing here waits for it to get there.
+        var second = forge.RollEvents(interview, ask, CancellationToken.None).GetAsyncEnumerator();
+        var began = second.MoveNextAsync().AsTask();
+        Assert.False(began.IsCompleted, "The second roll began before the first had ended.");
+        model.LetGo();
+
+        Assert.Equal(["rolling", "naming", "writing", "result"], (await first.WaitAsync(Limit)).Select(Heard));
+        var heard = new List<string>();
+        for (var more = await began.WaitAsync(Limit); more; more = await second.MoveNextAsync().AsTask().WaitAsync(Limit))
+            heard.Add(Heard(second.Current));
+        Assert.Equal(["rolling", "naming", "writing", "result"], heard);
+    }
+
+    // ADR-021, decision 8: closing the tab cancels the model call that is out. Nobody is left to tell, and it
+    // is no fault, so none is logged. The control is the next roll, which answers whole.
+    [Fact]
+    public async Task Closing_the_tab_cancels_the_model_call_and_the_next_roll_answers_whole()
+    {
+        var model = new HeldChatClient(new StandInChatClient());
+        var log = new CapturedLog();
+        using var api = new ForgeHost(NewSavesPath(), builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(new ModelChoice("stand-in", Model, () => model));
+            services.AddSingleton<ILoggerProvider>(log);
+        }));
+        var client = api.CreateClient();
+        var interview = Text(await AnswerEverything(client, await Start(client)), "interview")!;
+        model.Holding = true;
+        var events = RollEvents(client, interview).GetAsyncEnumerator();
+        Assert.Equal("step rolling", await Next(events));
+        var call = await model.NextAsync();
+
+        await events.DisposeAsync();
+
+        Assert.True(await call.WasCancelledAsync(), "The model call never heard that the tab had closed.");
+        model.LetGo();
+        var next = await RollEvents(client, interview).ToListAsync().AsTask().WaitAsync(Limit);
+        Assert.Equal(["step rolling", "step naming", "step writing", "result written"], next.Select(Shown));
+        Assert.DoesNotContain(log.Entries, entry => entry.Level == LogLevel.Error);
+    }
+
+    // ADR-021, decision 8: the report is the interview's and the stream is one roll's. A model that ignores
+    // its token keeps a closed roll going, so the next roll waits until it has unwound, or the first roll's
+    // writing step could land in the second one's stream. It is closed while the namer's last call is out:
+    // the name is already accepted, so the roll goes on to its writing step.
+    [Fact]
+    public async Task The_roll_after_a_closed_one_waits_until_it_has_unwound_and_hears_only_its_own_steps()
+    {
+        var model = new HeldChatClient(new StandInChatClient()) { IgnoresItsToken = true };
+        using var api = new ForgeHost(NewSavesPath(), builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => model))));
+        var client = api.CreateClient();
+        var interview = Text(await AnswerEverything(client, await Start(client)), "interview")!;
+        model.Holding = true;
+        var first = RollEvents(client, interview).GetAsyncEnumerator();
+        Assert.Equal("step rolling", await Next(first));
+        (await model.NextAsync()).Release();
+        var namersLast = await model.NextAsync();
+        await first.DisposeAsync();
+        Assert.True(await namersLast.WasCancelledAsync(), "The first roll never heard that the tab had closed.");
+
+        var second = RollEvents(client, interview).GetAsyncEnumerator();
+        var began = second.MoveNextAsync().AsTask();
+        namersLast.Release();
+        while (!(await model.NextAsync()).IsTheWriters) { }  // the first roll has told its writing step
+
+        // Nothing says that the second roll is waiting, so it is given half a second to get past a gate that
+        // should hold it.
+        await Task.WhenAny(began, Task.Delay(500));
+        Assert.False(began.IsCompleted, "The second roll began before the first had unwound.");
+
+        model.LetGo();
+        Assert.True(await began.WaitAsync(Limit));
+        Assert.Equal("step rolling", Shown(second.Current));
+        foreach (var expected in new[] { "step naming", "step writing", "result written", "the end" })
+            Assert.Equal(expected, await Next(second));
+    }
+
+    // No name followed the dice: a result with the page's no-name body, the namer's own reason, and no
     // writer call, so there is no draft to save. The namer always gives a name the dice refuse.
     [Fact]
     public async Task A_roll_with_no_name_after_the_dice_is_the_no_name_body_and_calls_no_writer()

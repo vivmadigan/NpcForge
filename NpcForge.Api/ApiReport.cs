@@ -5,7 +5,15 @@ namespace NpcForge.Api;
 // interview, made with its run.
 internal sealed class ApiReport(ILogger log, string interview) : IRunReport
 {
+    // Where the steps go. The report is an interview's and a stream is one roll's, so each roll sets this
+    // to its own stream, under the interview's gate.
+    public Action<RunStep>? OnStep { get; set; }
+
     public void Trace(string line) => log.LogInformation("{Interview} {Line}", interview, line);
 
-    public void Step(RunStep step) { }
+    public void Step(RunStep step) => OnStep?.Invoke(step);
+
+    // A roll's fault reaches the page as an event, so the host never sees it. Without this line it would
+    // be nowhere.
+    public void Fault(Exception fault) => log.LogError(fault, "{Interview} The roll failed.", interview);
 }

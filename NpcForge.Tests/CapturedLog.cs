@@ -7,7 +7,7 @@ namespace NpcForge.Tests;
 // test host's services, as the stand-in model is.
 internal sealed class CapturedLog : ILoggerProvider
 {
-    public sealed record Entry(string Category, LogLevel Level, string Message);
+    public sealed record Entry(string Category, LogLevel Level, string Message, Exception? Exception);
 
     private readonly ConcurrentQueue<Entry> _entries = new();
 
@@ -25,6 +25,6 @@ internal sealed class CapturedLog : ILoggerProvider
 
         public void Log<TState>(
             LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            owner._entries.Enqueue(new Entry(category, logLevel, formatter(state, exception)));
+            owner._entries.Enqueue(new Entry(category, logLevel, formatter(state, exception), exception));
     }
 }

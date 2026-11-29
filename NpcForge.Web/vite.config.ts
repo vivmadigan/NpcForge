@@ -6,5 +6,21 @@ import { defineConfig } from 'vite';
 // as in `npm start`, it is the API's launch profile port. Nothing answers there unless the API runs, and
 // each call then fails with the dev server's 502, which each page shows in its failure state.
 export default defineConfig({
-  server: { proxy: { '/api': process.env.API_HTTP || 'http://localhost:5180' } },
+  server: {
+    proxy: {
+      '/api': {
+        target: process.env.API_HTTP || 'http://localhost:5180',
+        changeOrigin: true, // as Vite sets it for an entry that is only an address
+        // ADR-019 decision 4: an API that gives no answer must end in the failure state. Once the first
+        // byte is out, the proxy leaves the page's answer open when the API's is cut off, and a wait
+        // would never end (lesson 023).
+        configure: (proxy) =>
+          proxy.on('proxyRes', (answer, _request, toPage) =>
+            answer.on('close', () => {
+              if (!answer.complete) toPage.destroy();
+            }),
+          ),
+      },
+    },
+  },
 });
