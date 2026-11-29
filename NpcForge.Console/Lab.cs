@@ -113,6 +113,7 @@ public static class Lab
     private sealed class DropsEveryLine : IRunReport
     {
         public void Trace(string line) { }
+        public void Step(RunStep step) { }
     }
 
     // --score: reads a finished blind lab, asks for a guess per letter, and writes scored.md. It

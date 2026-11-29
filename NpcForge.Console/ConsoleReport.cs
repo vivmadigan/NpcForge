@@ -6,4 +6,7 @@ namespace NpcForge;
 public sealed class ConsoleReport : IRunReport
 {
     public void Trace(string line) => Console.Error.WriteLine(line);
+
+    // Nothing: the trace already says where a console run is, and the steps are for the page's wait.
+    public void Step(RunStep step) { }
 }

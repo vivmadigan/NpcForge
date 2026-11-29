@@ -6,4 +6,6 @@ namespace NpcForge.Api;
 internal sealed class ApiReport(ILogger log, string interview) : IRunReport
 {
     public void Trace(string line) => log.LogInformation("{Interview} {Line}", interview, line);
+
+    public void Step(RunStep step) { }
 }
