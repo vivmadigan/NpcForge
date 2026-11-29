@@ -265,15 +265,7 @@ public class SceneInterviewTests(ITestOutputHelper output)
         var saveFile = Path.Combine(Path.GetTempPath(), $"npcforge-utf8-{Guid.NewGuid():N}.json");
         try
         {
-            // The options the console sends, read from the fixture it wrote, so this copies no setting.
-            var fixtureCall = JsonSerializer.Deserialize<RecordedCall>(
-                File.ReadLines(RecordedRun.Fixture).Skip(1).First(), Recording.Json)!;
-            var options = fixtureCall.Request.Options.Deserialize<ChatOptions>(Recording.Json)!;
-            // And the fields from the roll, as Program.cs reads them, so the instructions match too.
-            var fields = Dice.Fields;
-            var recorder = new RecordingChatClient(new ScriptedInterviewer([]), recording, []);
-            await SceneInterview.RunAsync(
-                recorder, options, fields, new StringReader(scene + "\nno\n"), TextWriter.Null, new ListReport(), CancellationToken.None);
+            await RecordInterview(new ScriptedInterviewer([]), recording, scene + "\nno\n");
 
             var run = await ConsoleProcess.RunAsync(
                 ["--provider", "replay", "--recording", recording],
@@ -295,6 +287,55 @@ public class SceneInterviewTests(ITestOutputHelper output)
             File.Delete(recording);
             File.Delete(saveFile);
         }
+    }
+
+    // The spending cap can stop the interview itself. Program.cs then ends the run with the cap's one line
+    // and exit code 1, before the GM is shown a confirmation, and rolls nothing. The recording's first call
+    // reports the whole session's allowance, so the console's second call is refused before it is sent.
+    [Fact]
+    [Trait("Category", "Process")]
+    public async Task An_interview_the_spending_cap_stops_ends_the_run_with_the_reason_and_rolls_nothing()
+    {
+        const string typed = "The players meet a baker in a market town. She is a Wall.\na market town\nbaker\nyes\n";
+        var recording = Path.Combine(Path.GetTempPath(), $"npcforge-interview-cap-{Guid.NewGuid():N}.jsonl");
+        var saveFile = Path.Combine(Path.GetTempPath(), $"npcforge-interview-cap-{Guid.NewGuid():N}.json");
+        try
+        {
+            await RecordInterview(new Api.StandInChatClient { TokensPerCall = SpendingCap.TokensPerSession }, recording, typed);
+
+            var run = await ConsoleProcess.RunAsync(
+                ["--provider", "replay", "--recording", recording],
+                offline: true,
+                environment: new() { ["NPCFORGE_CHARACTERS"] = saveFile },
+                input: typed);
+
+            Assert.False(run.Stderr.Contains("differs from the recording"), run.Stderr);
+            Assert.True(run.ExitCode == 1, $"Exit code {run.ExitCode}.\n{run.Stderr}");
+            Assert.Matches(@"(?m)^\[app\] stopped: Spending cap reached: .* Nothing was saved\.\s*$", run.Stderr);
+            Assert.DoesNotContain("Unhandled", run.Stderr);
+            Assert.DoesNotContain(SceneInterview.Question, run.Stderr);
+            Assert.DoesNotContain("[app] brief", run.Stderr);
+            Assert.Equal("", run.Stdout.Trim());
+            Assert.False(File.Exists(saveFile));
+        }
+        finally
+        {
+            File.Delete(recording);
+            File.Delete(saveFile);
+        }
+    }
+
+    // Records the interview `model` gives for what the GM types, in process, so a console run can replay it.
+    private static async Task RecordInterview(IChatClient model, string recording, string typed)
+    {
+        // The options the console sends, read from the fixture it wrote, so this copies no setting.
+        var fixtureCall = JsonSerializer.Deserialize<RecordedCall>(
+            File.ReadLines(RecordedRun.Fixture).Skip(1).First(), Recording.Json)!;
+        var options = fixtureCall.Request.Options.Deserialize<ChatOptions>(Recording.Json)!;
+        // And the fields from the roll, as the run reads them, so the instructions match too.
+        await SceneInterview.RunAsync(
+            new RecordingChatClient(model, recording, []), options, Dice.Fields,
+            new StringReader(typed), TextWriter.Null, new ListReport(), CancellationToken.None);
     }
 
     // ADR-009, amended 2026-10-26: a letter field is never read from a scene, so the interviewer is

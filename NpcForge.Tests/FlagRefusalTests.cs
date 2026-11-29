@@ -46,7 +46,8 @@ public class FlagRefusalTests
 
     // ADR-016: a choice the field does not have ends the run with one line that names the field and its
     // values, exit code 1 and no stack trace. Before, --tone grumpy ended in an unhandled exception.
-    // Program.cs catches the refusal once, around the lab too; LabRunTests holds that the lab lets it out.
+    // LabRunTests holds that the lab lets the refusal out. Program.cs's own catch around the lab has no
+    // test: --lab refuses the replay provider, so no free run gets there.
     [Fact]
     public async Task A_choice_the_roll_does_not_have_stops_the_run_with_one_line_and_exit_1()
     {

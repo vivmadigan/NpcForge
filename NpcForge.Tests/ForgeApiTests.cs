@@ -197,8 +197,10 @@ public class ForgeApiTests : IDisposable
 
         await Task.WhenAll(Roll(client, first), Roll(client, second));
 
-        var logged = log.Entries.Where(entry => entry.Category == typeof(Forge).FullName).Select(entry => entry.Message).ToList();
-        Assert.NotEmpty(logged);
+        var entries = log.Entries.Where(entry => entry.Category == typeof(Forge).FullName).ToList();
+        Assert.NotEmpty(entries);
+        Assert.All(entries, entry => Assert.Equal(LogLevel.Information, entry.Level));
+        var logged = entries.Select(entry => entry.Message).ToList();
         Assert.All(logged, message => Assert.True(
             message.StartsWith(first + " ") || message.StartsWith(second + " "), $"A trace line with no interview's id: {message}"));
 
