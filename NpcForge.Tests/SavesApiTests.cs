@@ -1,86 +1,46 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;                // ConfigureTestServices
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;                 // Environments
-using NpcForge.Api;
+using Npgsql;                                       // NpgsqlException
 
 namespace NpcForge.Tests;
 
-// ADR-019, decisions 3 to 5 and 10: the API's two save routes, run in-process on a temp saves file, so no
-// test starts a process or a port and all of them sit in the fast part. Every expected value is read off
-// the file the test wrote, never off the API's code. No model is built or called: the API has no model
-// code yet.
-public class SavesApiTests : IDisposable
+// ADR-019, decisions 3, 4 and 10: the API's two save routes, run in-process (ApiHost), all in the fast part.
+// Every expected value is read off the saves the test put in the store, never off the API's code.
+public class SavesApiTests
 {
-    private readonly List<string> _files = [];
+    private static SavedCharacter Saved(object brief, CharacterName? name, string text) =>
+        new(JsonSerializer.SerializeToElement(brief), name, text);
 
-    public void Dispose()
+    private static ApiHost Holding(Dictionary<int, SavedCharacter> saves)
     {
-        foreach (var file in _files)
-            File.Delete(file);
-    }
-
-    // Keyed on a type inside the API and not on Program, because the console has a Program too.
-    private sealed class Api(string path, Action<IServiceCollection>? services = null) : WebApplicationFactory<SavesPath>
-    {
-        // The path goes in as the setting the AppHost sets as an environment variable. A blank one is
-        // how the refusal is reached from here, because a missing one would read the shell's own
-        // NPCFORGE_CHARACTERS, which an agent sets.
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            // Production, so a fault the API does not catch reaches the test as the exception. In
-            // Development the host's developer page would turn it into a 500 and hide whether it was caught.
-            builder.UseEnvironment(Environments.Production);
-            builder.UseSetting(SavesPath.Variable, path);
-            if (services is not null)
-                builder.ConfigureTestServices(services);
-        }
-    }
-
-    private string Write(string contents)
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"npcforge-api-{Guid.NewGuid():N}.json");
-        File.WriteAllText(path, contents);
-        _files.Add(path);
-        return path;
+        var api = new ApiHost();
+        foreach (var (number, saved) in saves)
+            api.Saves.Put(number, saved);
+        return api;
     }
 
     // The numbers are not in order as text (10 and 11 sort before 2 and 9). Save 2 has no name and no
     // setting, 9 has an occupation that is a JSON null and no name, 10 has no occupation, and 11 has all four.
-    private static readonly string FourSaves = JsonSerializer.Serialize(new Dictionary<string, object>
+    private static readonly Dictionary<int, SavedCharacter> FourSaves = new()
     {
-        ["11"] = new
-        {
-            brief = new { setting = "a river barge", occupation = "ferryman", tone = "Heartfelt" },
-            name = new { syllables = new[] { "Tam" }, family = "Reed" },
-            text = SavedFile.TextMarker,
-        },
-        ["2"] = new { brief = new { occupation = "goblin baker" }, text = SavedFile.TextMarker },
-        ["10"] = new
-        {
-            brief = new { setting = "an inn in a major city", playersWant = "the name of a fence" },
-            name = new { syllables = new[] { "Har", "grim" }, family = "Rockhammer" },
-            text = SavedFile.TextMarker,
-        },
-        ["9"] = new { brief = new { setting = "a tiny bakery", occupation = (string?)null }, text = SavedFile.TextMarker },
-    });
+        [11] = Saved(new { setting = "a river barge", occupation = "ferryman", tone = "Heartfelt" },
+            new CharacterName(["Tam"], "Reed"), SavedFile.TextMarker),
+        [2] = Saved(new { occupation = "goblin baker" }, null, SavedFile.TextMarker),
+        [10] = Saved(new { setting = "an inn in a major city", playersWant = "the name of a fence" },
+            new CharacterName(["Har", "grim"], "Rockhammer"), SavedFile.TextMarker),
+        [9] = Saved(new { setting = "a tiny bakery", occupation = (string?)null }, null, SavedFile.TextMarker),
+    };
 
     // CRLF, curly quotes, a dash and a line that ends in two spaces: what a normalising layer would change.
     private const string Sheet = "## The Baker\r\n\r\nShe says “don’t” — twice.  \nAnd leaves.\n";
 
-    private static readonly string TwoSavesWithSheets = JsonSerializer.Serialize(new Dictionary<string, object>
+    private static readonly Dictionary<int, SavedCharacter> TwoSavesWithSheets = new()
     {
-        ["4"] = new
-        {
-            brief = new { setting = "a tiny bakery", occupation = "baker" },
-            name = new { syllables = new[] { "Aldo", "Bun" }, family = "Sourdough" },
-            text = Sheet,
-        },
-        ["5"] = new { brief = new { setting = "a market" }, text = "An old save, with no name." },
-    });
+        [4] = Saved(new { setting = "a tiny bakery", occupation = "baker" }, new CharacterName(["Aldo", "Bun"], "Sourdough"), Sheet),
+        [5] = Saved(new { setting = "a market" }, null, "An old save, with no name."),
+    };
 
     private static JsonElement Parse(string body) => JsonDocument.Parse(body).RootElement;
 
@@ -90,8 +50,7 @@ public class SavesApiTests : IDisposable
     [Fact]
     public async Task The_list_is_every_save_in_number_order_with_the_name_joined_and_a_gap_left_as_null()
     {
-        var file = Write(FourSaves);
-        using var api = new Api(file);
+        using var api = Holding(FourSaves);
 
         var response = await api.CreateClient().GetAsync("/api/saves");
         var body = await response.Content.ReadAsStringAsync();
@@ -111,28 +70,25 @@ public class SavesApiTests : IDisposable
 
         // The page's type has these four fields, and a gap is a null in the field, not a missing key.
         Assert.All(rows, row => Assert.Equivalent(new[] { "number", "name", "occupation", "setting" }, row.EnumerateObject().Select(field => field.Name).ToArray(), strict: true));
-        // A list reads the name and the brief, never the text, and writes nothing.
+        // A list reads the name and the brief, never the text.
         Assert.DoesNotContain(SavedFile.TextMarker, body);
-        Assert.Equal(FourSaves, File.ReadAllText(file));
     }
 
     [Fact]
-    public async Task The_list_of_a_missing_file_is_empty()
+    public async Task The_list_of_no_saves_is_empty()
     {
-        var file = Path.Combine(Path.GetTempPath(), $"npcforge-api-{Guid.NewGuid():N}.json");
-        using var api = new Api(file);
+        using var api = new ApiHost();
 
         var response = await api.CreateClient().GetAsync("/api/saves");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(0, Parse(await response.Content.ReadAsStringAsync()).GetArrayLength());
-        Assert.False(File.Exists(file), "listing writes nothing");
     }
 
     [Fact]
     public async Task A_save_opens_with_its_number_its_joined_name_and_its_text_exactly_as_saved()
     {
-        using var api = new Api(Write(TwoSavesWithSheets));
+        using var api = Holding(TwoSavesWithSheets);
 
         var response = await api.CreateClient().GetAsync("/api/saves/4");
 
@@ -147,7 +103,7 @@ public class SavesApiTests : IDisposable
     [Fact]
     public async Task An_old_save_with_no_name_opens_with_a_null_name()
     {
-        using var api = new Api(Write(TwoSavesWithSheets));
+        using var api = Holding(TwoSavesWithSheets);
 
         var save = Parse(await api.CreateClient().GetStringAsync("/api/saves/5"));
 
@@ -161,7 +117,7 @@ public class SavesApiTests : IDisposable
     [InlineData("/api/saves/-4")]
     public async Task A_number_no_save_holds_is_a_404_problem_that_names_it(string path)
     {
-        using var api = new Api(Write(TwoSavesWithSheets));
+        using var api = Holding(TwoSavesWithSheets);
 
         var response = await api.CreateClient().GetAsync(path);
 
@@ -180,73 +136,51 @@ public class SavesApiTests : IDisposable
     [InlineData("/api/saves/abc")]
     public async Task A_number_that_is_no_int_is_a_404_and_not_a_bad_request(string path)
     {
-        using var api = new Api(Write(TwoSavesWithSheets));
+        using var api = Holding(TwoSavesWithSheets);
 
         var response = await api.CreateClient().GetAsync(path);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    // The store's message is the one the console reports for the same file (ADR-015, decision 4).
-    [Theory]
-    [InlineData("{ not json", "")]
-    [InlineData("""{ "1": { "text": "no brief" } }""", "entry 1 has no brief or no text.")]
-    public async Task A_save_file_that_will_not_parse_is_a_500_problem_with_the_stores_message(string contents, string ending)
-    {
-        var file = Write(contents);
-        using var api = new Api(file);
-        var client = api.CreateClient();
-
-        foreach (var path in new[] { "/api/saves", "/api/saves/1" })
-        {
-            var response = await client.GetAsync(path);
-
-            Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-            Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-            var detail = Parse(await response.Content.ReadAsStringAsync()).GetProperty("detail").GetString()!;
-            Assert.StartsWith($"Could not read {file}: ", detail);
-            Assert.EndsWith(ending, detail);
-        }
-        Assert.Equal(contents, File.ReadAllText(file));
-    }
-
-    // Only the unreadable file is caught. A fault the API cannot name is a bug, and it must reach the
-    // host and not be told to the page as a bad file (principle-boundary-discipline).
+    // No fault of the store is caught. The host answers it as a 500 and logs it, and it is never told to the
+    // page as something else (principle-boundary-discipline).
     [Theory]
     [InlineData("/api/saves")]
     [InlineData("/api/saves/1")]
-    public async Task Any_other_fault_in_the_store_is_not_reported_as_an_unreadable_file(string path)
+    public async Task A_fault_in_the_store_reaches_the_host_as_it_is(string path)
     {
-        using var api = new Api(Write("{}"), services => services.AddSingleton<ICharacterStore>(new BrokenStore()));
+        using var api = new ApiHost(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<ICharacterStore>(new BrokenStore())));
 
         var fault = await Assert.ThrowsAsync<InvalidOperationException>(() => api.CreateClient().GetAsync(path));
 
         Assert.Equal("the store is broken", fault.Message);
     }
 
+    // A blank one is how the refusal is reached from here, because a missing one would read the shell's own.
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public void With_no_saves_path_the_API_refuses_to_start_and_names_the_variable(string blank)
+    public void With_no_connection_string_the_API_refuses_to_start_and_names_the_setting(string blank)
     {
-        using var api = new Api(blank);
+        using var api = new ApiHost(database: blank);
 
-        var refusal = Assert.ThrowsAny<Exception>(() => api.CreateClient());
+        var refusal = Assert.Throws<InvalidOperationException>(() => api.CreateClient());
 
-        Assert.Contains("NPCFORGE_CHARACTERS", refusal.ToString());
+        Assert.Contains("ConnectionStrings:npcforge", refusal.Message);
     }
 
-    // The rule is FileCharacterStore's, held by FileCharacterStoreTests; this is the one start-up that shows
-    // the API reaches it. The positive control is every other test here, which passes a full temp path and starts.
+    // The migration runs before the server listens, so a database that cannot be reached is found at start-up
+    // and not by the first request. Nothing listens on the port, and one second is all it waits.
     [Fact]
-    public void With_a_relative_saves_path_the_API_refuses_to_start_and_asks_for_a_full_one()
+    public void With_a_database_that_cannot_be_reached_the_API_does_not_start()
     {
-        using var api = new Api("saves.json");
+        using var api = new ApiHost(database: "Host=127.0.0.1;Port=1;Timeout=1;Username=postgres;Database=npcforge");
 
-        var refusal = Assert.ThrowsAny<Exception>(() => api.CreateClient());
+        var fault = Assert.ThrowsAny<NpgsqlException>(() => api.CreateClient());
 
-        Assert.Contains("\"saves.json\" is not a full path with its drive", refusal.ToString());
-        Assert.Contains("NPCFORGE_CHARACTERS", refusal.ToString());
+        Assert.Contains("127.0.0.1:1", fault.Message);
     }
 
     private sealed class BrokenStore : ICharacterStore

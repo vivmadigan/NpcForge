@@ -25,9 +25,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The website's back end: the core for every rule, the adapters for the file store and the model
-         clients. The vendor packages come through the adapters, so none is named here
-         (ADR-019, decision 1). -->
+    <!-- The website's back end: the core for every rule, the adapters for the model clients. The vendor
+         packages come through the adapters, so none is named here (ADR-019, decision 1). -->
     <ProjectReference Include="..\NpcForge.Core\NpcForge.Core.csproj" />
     <ProjectReference Include="..\NpcForge.Adapters\NpcForge.Adapters.csproj" />
   </ItemGroup>

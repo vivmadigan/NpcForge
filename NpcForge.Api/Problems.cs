@@ -15,9 +15,4 @@ internal static class Problems
     // message, so the page shows the same words for both.
     public static ProblemHttpResult Unexpected() =>
         Of(StatusCodes.Status500InternalServerError, ReasonPhrases.GetReasonPhrase(StatusCodes.Status500InternalServerError));
-
-    // A save file that will not parse is the store's InvalidDataException, and it is the only store fault
-    // caught: anything else is a bug, and the host answers it as one.
-    public static IResult Unreadable(InvalidDataException fault) =>
-        Of(StatusCodes.Status500InternalServerError, "The saves file could not be read", fault.Message);
 }

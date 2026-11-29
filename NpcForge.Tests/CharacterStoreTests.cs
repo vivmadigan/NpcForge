@@ -247,13 +247,13 @@ public sealed class FileCharacterStoreTests : CharacterStoreTests, IDisposable
         Assert.Null(Record.Exception(() => new FileCharacterStore(FileCharacterStore.DefaultPath)));
     }
 
-    // The console and the API are two processes on one characters.json, each with its own store
-    // (ADR-019, decision 5). Two stores on one file stand for them.
+    // Two consoles are two processes on one characters.json, each with its own store (ADR-019, decision 5).
+    // Two stores on one file stand for them.
     [Fact]
     public Task Two_stores_saving_at_the_same_moment_give_every_save_a_number_of_its_own() =>
         AssertNumbersOfTheirOwn(new FileCharacterStore(_path), new FileCharacterStore(_path));
 
-    // The other front end is saving, and it holds the file as another process would. The list must wait,
+    // Another console is saving, and it holds the file as another process would. The list must wait,
     // then answer. It is looked at while the hold is on, so the test sees the wait itself and not only the
     // answer that comes after it (lesson 021).
     [Fact]
@@ -273,8 +273,8 @@ public sealed class FileCharacterStoreTests : CharacterStoreTests, IDisposable
 
     // Another program reads the file and lets anyone else read and write it, so only the save's own
     // handle, which lets nobody in, keeps the save out until it lets go. A lock inside this process, such
-    // as a semaphore around the save, passes the two tests above and fails this one, and the console and
-    // the API are two processes (ADR-019, decision 5).
+    // as a semaphore around the save, passes the two tests above and fails this one, and two consoles
+    // are two processes (ADR-019, decision 5).
     [Fact]
     public async Task A_save_waits_while_another_program_reads_the_file_and_saves_once_it_lets_go()
     {

@@ -13,27 +13,11 @@ using NpcForge.Api;
 
 namespace NpcForge.Tests;
 
-// ADR-019, decisions 3, 4 and 10: the forge's four routes, run in-process on a temp saves file and the
-// stand-in model, so no test starts a process or a port, calls a model or sits outside the fast part.
-// Every expected value is read off the roll's own field list, the temp file or the core called directly,
+// ADR-019, decisions 3, 4 and 10: the forge's four routes, run in-process (ApiHost), all in the fast part.
+// Every expected value is read off the roll's own field list, the store or the core called directly,
 // never off the API's code.
-public class ForgeApiTests : IDisposable
+public class ForgeApiTests
 {
-    private readonly List<string> _files = [];
-
-    public void Dispose()
-    {
-        foreach (var file in _files)
-            File.Delete(file);
-    }
-
-    private string NewSavesPath()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"npcforge-forge-{Guid.NewGuid():N}.json");
-        _files.Add(path);
-        return path;
-    }
-
     // One choice word, "Wall", which the stand-in finds and records as the difficulty, in a sentence of its
     // own. The scene says nothing of the fields the interview must ask for, so each is asked. No digit and
     // no other choice of any field is in it, so nothing else is recorded.
@@ -53,20 +37,20 @@ public class ForgeApiTests : IDisposable
         return (await JsonDocument.ParseAsync(stream)).RootElement.Clone();
     }
 
-    private static async Task<JsonElement> Ok(HttpResponseMessage response)
+    internal static async Task<JsonElement> Ok(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await Body(response);
     }
 
-    private static string? Text(JsonElement element, string property) =>
+    internal static string? Text(JsonElement element, string property) =>
         element.GetProperty(property).ValueKind == JsonValueKind.Null ? null : element.GetProperty(property).GetString();
 
-    private static async Task<JsonElement> Start(HttpClient client, string scene = Scene) =>
+    internal static async Task<JsonElement> Start(HttpClient client, string scene = Scene) =>
         await Ok(await client.PostAsJsonAsync("/api/interviews", new { scene }));
 
     // Answers every question the interview asks, in the order it asks them, and returns the confirmation.
-    private static async Task<JsonElement> AnswerEverything(HttpClient client, JsonElement step)
+    internal static async Task<JsonElement> AnswerEverything(HttpClient client, JsonElement step)
     {
         while (Text(step, "kind") == "question")
         {
@@ -109,7 +93,7 @@ public class ForgeApiTests : IDisposable
         return await moved ? Shown(events.Current) : "the end";
     }
 
-    private static async Task<JsonElement> Roll(HttpClient client, string interview)
+    internal static async Task<JsonElement> Roll(HttpClient client, string interview)
     {
         var last = (await RollEvents(client, interview).ToListAsync())[^1];
         Assert.Equal("result", last.EventType);
@@ -120,8 +104,7 @@ public class ForgeApiTests : IDisposable
     [Fact]
     public async Task A_scene_is_walked_to_a_saved_character_that_the_list_and_a_load_read_back()
     {
-        var file = NewSavesPath();
-        using var api = new ForgeHost(file);
+        using var api = new ApiHost();
         var client = api.CreateClient();
 
         // The questions, one at a time, each as the roll's own field says it.
@@ -158,15 +141,14 @@ public class ForgeApiTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(name));
         Assert.Equal(StandInChatClient.Sheet, Text(written, "sheet"));
 
-        // The save, and the file it joined.
+        // The save, and what the store holds of it.
         var saved = await Ok(await client.PutAsync($"/api/drafts/{Text(written, "draft")}/save", null));
         Assert.Equal(1, saved.GetProperty("number").GetInt32());
-        using var onDisk = JsonDocument.Parse(File.ReadAllText(file));
-        var entry = onDisk.RootElement.GetProperty("1");
-        Assert.Equal(StandInChatClient.Sheet, entry.GetProperty("text").GetString());
-        Assert.Equal("Wall", entry.GetProperty("brief").GetProperty("difficulty").GetString());
-        Assert.Equal(TypedFor("setting"), entry.GetProperty("brief").GetProperty("setting").GetString());
-        Assert.Equal(JsonValueKind.Null, entry.GetProperty("brief").GetProperty("playersWant").ValueKind);
+        var kept = (await api.Saves.LoadAsync(1, CancellationToken.None))!;
+        Assert.Equal(StandInChatClient.Sheet, kept.Text);
+        Assert.Equal("Wall", Text(kept.Brief, "difficulty"));
+        Assert.Equal(TypedFor("setting"), Text(kept.Brief, "setting"));
+        Assert.Null(Text(kept.Brief, "playersWant"));
 
         // The list and a load read that save back.
         var rows = (await Ok(await client.GetAsync("/api/saves"))).EnumerateArray().ToList();
@@ -201,7 +183,7 @@ public class ForgeApiTests : IDisposable
 
         // Through the API, with the same seed: the start, the answers and two rolls.
         var apiLog = new RequestLog(new StandInChatClient());
-        using var api = new ForgeHost(NewSavesPath(), builder =>
+        using var api = new ApiHost(builder =>
         {
             builder.UseSetting(ForgeSettings.Seed, Seed.ToString());
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => apiLog)));
@@ -226,7 +208,7 @@ public class ForgeApiTests : IDisposable
     public async Task Two_interviews_log_each_their_own_trace_lines_under_their_own_id()
     {
         var log = new CapturedLog();
-        using var api = new ForgeHost(NewSavesPath(), builder =>
+        using var api = new ApiHost(builder =>
         {
             builder.UseSetting(ForgeSettings.Seed, Seed.ToString());
             builder.ConfigureTestServices(services => services.AddSingleton<ILoggerProvider>(log));
@@ -262,12 +244,11 @@ public class ForgeApiTests : IDisposable
     }
 
     // ADR-019, decision 3: a draft is saved once, by construction. Two saves at once, as a double click
-    // sends them, both answer with the one number and the file holds one save.
+    // sends them, both answer with the one number and the store holds one save.
     [Fact]
     public async Task Two_saves_of_one_draft_at_once_return_one_number_and_save_once()
     {
-        var file = NewSavesPath();
-        using var api = new ForgeHost(file);
+        using var api = new ApiHost();
         var client = api.CreateClient();
         var confirm = await AnswerEverything(client, await Start(client));
         var draft = Text(await Roll(client, Text(confirm, "interview")!), "draft");
@@ -278,29 +259,47 @@ public class ForgeApiTests : IDisposable
         foreach (var response in both)
             numbers.Add((await Ok(response)).GetProperty("number").GetInt32());
         Assert.Equal([1, 1], numbers);
-        using var onDisk = JsonDocument.Parse(File.ReadAllText(file));
-        Assert.Single(onDisk.RootElement.EnumerateObject());
+        Assert.Single(await api.Saves.ListAsync(CancellationToken.None));
     }
 
-    // The task of a save that faulted is not the draft's save: the owner mends the file and saves again.
+    // The task of a save that faulted is not the draft's save: the database answers again and the retry saves.
+    // The fault is the host's own, as any store fault is, so it reaches the test as itself.
     [Fact]
-    public async Task A_save_into_a_file_that_will_not_parse_is_a_500_and_a_retry_after_mending_it_saves()
+    public async Task A_save_that_faulted_is_forgotten_and_a_retry_saves()
     {
-        var file = NewSavesPath();
-        File.WriteAllText(file, "{ not json");
-        using var api = new ForgeHost(file);
+        using var api = new ApiHost(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<ICharacterStore>(new FaultsOnceStore())));
         var client = api.CreateClient();
         var confirm = await AnswerEverything(client, await Start(client));
         var draft = Text(await Roll(client, Text(confirm, "interview")!), "draft");
 
-        var refused = await client.PutAsync($"/api/drafts/{draft}/save", null);
-
-        Assert.Equal(HttpStatusCode.InternalServerError, refused.StatusCode);
-        Assert.StartsWith($"Could not read {file}: ", (await Body(refused)).GetProperty("detail").GetString());
-
-        File.WriteAllText(file, "{}");
+        var fault = await Assert.ThrowsAsync<TimeoutException>(() => client.PutAsync($"/api/drafts/{draft}/save", null));
         var retried = await Ok(await client.PutAsync($"/api/drafts/{draft}/save", null));
+
+        Assert.Equal(FaultsOnceStore.Fault, fault.Message);
         Assert.Equal(1, retried.GetProperty("number").GetInt32());
+    }
+
+    // A faulted task, as a database store gives. A store that throws before it gives a task leaves the draft
+    // none to forget, and the test would pass with that code gone.
+    private sealed class FaultsOnceStore : ICharacterStore
+    {
+        public const string Fault = "the database did not answer";
+
+        private readonly InMemoryCharacterStore _saves = new();
+        private bool _faulted;
+
+        public Task<int> SaveAsync(SavedCharacter character, CancellationToken ct)
+        {
+            if (_faulted)
+                return _saves.SaveAsync(character, ct);
+            _faulted = true;
+            return Task.FromException<int>(new TimeoutException(Fault));
+        }
+
+        public Task<SavedCharacter?> LoadAsync(int number, CancellationToken ct) => _saves.LoadAsync(number, ct);
+
+        public Task<IReadOnlyList<ListedCharacter>> ListAsync(CancellationToken ct) => _saves.ListAsync(ct);
     }
 
     // ADR-019, decision 3: each interview has its own spending cap. The stand-in reports a whole cap's
@@ -310,7 +309,7 @@ public class ForgeApiTests : IDisposable
     public async Task An_interview_that_reaches_the_cap_stops_and_no_model_call_follows_the_one_that_spent_it()
     {
         var log = new RequestLog(new StandInChatClient { TokensPerCall = SpendingCap.TokensPerSession });
-        using var api = new ForgeHost(NewSavesPath(), builder =>
+        using var api = new ApiHost(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => log))));
 
         var step = await Start(api.CreateClient());
@@ -326,7 +325,7 @@ public class ForgeApiTests : IDisposable
     public async Task A_roll_again_that_reaches_the_cap_stops_and_the_first_character_stands()
     {
         var log = new RequestLog(new StandInChatClient { TokensPerCall = SpendingCap.TokensPerSession / 5 });
-        using var api = new ForgeHost(NewSavesPath(), builder =>
+        using var api = new ApiHost(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => log))));
         var client = api.CreateClient();
         var confirm = await AnswerEverything(client, await Start(client));
@@ -346,7 +345,7 @@ public class ForgeApiTests : IDisposable
     [InlineData("PUT", "/api/drafts/nope/save")]
     public async Task An_interview_or_draft_the_API_does_not_hold_is_a_404_problem(string method, string path)
     {
-        using var api = new ForgeHost(NewSavesPath());
+        using var api = new ApiHost();
         var request = new HttpRequestMessage(new HttpMethod(method), path)
         {
             Content = method == "POST" && path.EndsWith("answers") ? JsonContent.Create(new { text = "x" }) : null,
@@ -364,7 +363,7 @@ public class ForgeApiTests : IDisposable
     [InlineData("{}")]
     public async Task A_blank_scene_is_a_400_problem(string body)
     {
-        using var api = new ForgeHost(NewSavesPath());
+        using var api = new ApiHost();
 
         var response = await api.CreateClient().PostAsync("/api/interviews", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
 
@@ -377,7 +376,7 @@ public class ForgeApiTests : IDisposable
     [Fact]
     public async Task A_roll_with_a_question_still_open_is_a_409_problem_and_the_question_stays_open()
     {
-        using var api = new ForgeHost(NewSavesPath());
+        using var api = new ApiHost();
         var client = api.CreateClient();
         var step = await Start(client);
         Assert.Equal("question", Text(step, "kind"));
@@ -393,7 +392,7 @@ public class ForgeApiTests : IDisposable
     [Fact]
     public async Task A_blank_answer_is_a_422_problem_and_the_same_question_is_still_open()
     {
-        using var api = new ForgeHost(NewSavesPath());
+        using var api = new ApiHost();
         var client = api.CreateClient();
         var step = await Start(client);
         var interview = Text(step, "interview");
@@ -413,7 +412,7 @@ public class ForgeApiTests : IDisposable
     [Fact]
     public async Task A_provider_the_offline_stop_refuses_is_a_503_problem_with_the_stops_message()
     {
-        using var api = new ForgeHost(NewSavesPath(), builder =>
+        using var api = new ApiHost(builder =>
         {
             builder.UseSetting(ForgeSettings.Provider, "openai");
             builder.UseSetting(ModelClients.OfflineVariable, "1");
@@ -434,7 +433,7 @@ public class ForgeApiTests : IDisposable
     [Fact]
     public async Task The_saved_page_still_works_when_the_model_cannot_be_built()
     {
-        using var api = new ForgeHost(NewSavesPath(), builder =>
+        using var api = new ApiHost(builder =>
         {
             builder.UseSetting(ForgeSettings.Provider, "openai");
             builder.UseSetting(ModelClients.OfflineVariable, "1");
@@ -451,7 +450,7 @@ public class ForgeApiTests : IDisposable
     public async Task A_model_that_could_not_be_built_is_built_on_the_next_interview()
     {
         var tries = 0;
-        using var api = new ForgeHost(NewSavesPath(), builder =>
+        using var api = new ApiHost(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () =>
                 ++tries == 1 ? throw new InvalidOperationException("no key yet") : new StandInChatClient()))));
         var client = api.CreateClient();
@@ -470,7 +469,7 @@ public class ForgeApiTests : IDisposable
     [InlineData("stand_in")]
     public void A_provider_the_API_cannot_build_stops_it_at_start_up(string provider)
     {
-        using var api = new ForgeHost(NewSavesPath(), builder => builder.UseSetting(ForgeSettings.Provider, provider));
+        using var api = new ApiHost(builder => builder.UseSetting(ForgeSettings.Provider, provider));
 
         var refused = Assert.Throws<InvalidOperationException>(() => api.CreateClient());
 
@@ -483,7 +482,7 @@ public class ForgeApiTests : IDisposable
     public async Task A_rolls_steps_are_read_one_by_one_while_the_model_is_still_at_work_and_the_result_comes_last()
     {
         var model = new HeldChatClient(new StandInChatClient());
-        using var api = new ForgeHost(NewSavesPath(), builder =>
+        using var api = new ApiHost(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => model))));
         var client = api.CreateClient();
         var interview = Text(await AnswerEverything(client, await Start(client)), "interview")!;
@@ -510,7 +509,7 @@ public class ForgeApiTests : IDisposable
     {
         var model = new HeldChatClient(new StandInChatClient());
         var log = new CapturedLog();
-        using var api = new ForgeHost(NewSavesPath(), builder => builder.ConfigureTestServices(services =>
+        using var api = new ApiHost(builder => builder.ConfigureTestServices(services =>
         {
             services.AddSingleton(new ModelChoice("stand-in", Model, () => model));
             services.AddSingleton<ILoggerProvider>(log);
@@ -541,7 +540,7 @@ public class ForgeApiTests : IDisposable
     // A forge, and an interview of the real run and the real dice, for what no request can be made to reach.
     private static async Task<(Forge, Forge.Interview)> OffTheWire(IChatClient model)
     {
-        var forge = new Forge(new ModelChoice("stand-in", Model, () => model), Seed, new InMemoryCharacterStore(), NullLogger<Forge>.Instance);
+        var forge = new Forge(new ModelChoice("stand-in", Model, () => model), Seed, NullLogger<Forge>.Instance);
         var report = new ApiReport(NullLogger.Instance, "off the wire");
         var run = new CharacterRun(model, "stand-in", Model, Seed, report);
         var read = Assert.IsType<Read.Drafted>(await run.ReadAsync(Scene, CancellationToken.None));
@@ -601,7 +600,7 @@ public class ForgeApiTests : IDisposable
     {
         var model = new HeldChatClient(new StandInChatClient());
         var log = new CapturedLog();
-        using var api = new ForgeHost(NewSavesPath(), builder => builder.ConfigureTestServices(services =>
+        using var api = new ApiHost(builder => builder.ConfigureTestServices(services =>
         {
             services.AddSingleton(new ModelChoice("stand-in", Model, () => model));
             services.AddSingleton<ILoggerProvider>(log);
@@ -630,7 +629,7 @@ public class ForgeApiTests : IDisposable
     public async Task The_roll_after_a_closed_one_waits_until_it_has_unwound_and_hears_only_its_own_steps()
     {
         var model = new HeldChatClient(new StandInChatClient()) { IgnoresItsToken = true };
-        using var api = new ForgeHost(NewSavesPath(), builder =>
+        using var api = new ApiHost(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => model))));
         var client = api.CreateClient();
         var interview = Text(await AnswerEverything(client, await Start(client)), "interview")!;
@@ -665,7 +664,7 @@ public class ForgeApiTests : IDisposable
     public async Task A_roll_with_no_name_after_the_dice_is_the_no_name_body_and_calls_no_writer()
     {
         var model = NamerStandIn.Always(new NamerStandIn.Turn((["Qq", "q"], "Q")));
-        using var api = new ForgeHost(NewSavesPath(), builder =>
+        using var api = new ApiHost(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => model))));
         var client = api.CreateClient();
         var confirm = await AnswerEverything(client, await Start(client));

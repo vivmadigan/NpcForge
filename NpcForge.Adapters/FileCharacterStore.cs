@@ -8,21 +8,20 @@ namespace NpcForge;
 
 // The saves as one JSON file, numbered from 1: the store the console and the owner use. Only this
 // class reads or writes the file. The file is read and written whole, so a Task is complete when it is
-// returned unless another handle holds the file, and then it waits. The console and the API each hold one
-// store, so the lock is the operating system's, on the file, and it holds between the two processes
+// returned unless another handle holds the file, and then it waits. Two consoles each hold a store on one
+// file, so the lock is the operating system's, on the file, and it holds between the two processes
 // (ADR-019, decision 5). A database store awaits for real, so the port is async from the start
 // (ADR-014, decision 2).
 public sealed class FileCharacterStore : ICharacterStore
 {
     private readonly string _path;
 
-    // The one place the rule "a saves path is a full path with its drive" lives, so the console and the
-    // API both have it and a new front end cannot forget it (docs/architecture.md "Storage"). Windows reads
-    // any other path from the current drive or folder: a Git Bash /c/Users/... was saved under
-    // C:\c\Users\... while the console said it saved in /c/Users/..., and a bare saves.json was read from
-    // wherever the program started, which under the AppHost is not the caller's folder. Each front end
-    // builds its store before anything is paid for, so the refusal comes first. The store cannot know
-    // where the path came from, so the message names the variable that most often supplies it.
+    // The one place the rule "a saves path is a full path with its drive" lives, so a caller that builds a
+    // store has it and cannot forget it (docs/architecture.md "Storage"). Windows reads any other path from
+    // the current drive or folder: a Git Bash /c/Users/... was saved under C:\c\Users\... while the console
+    // said it saved in /c/Users/..., and a bare saves.json was read from wherever the program started. The
+    // console builds its store before anything is paid for, so the refusal comes first. The store cannot
+    // know where the path came from, so the message names the variable that most often supplies it.
     public FileCharacterStore(string path)
     {
         if (!Path.IsPathFullyQualified(path))
@@ -109,7 +108,7 @@ public sealed class FileCharacterStore : ICharacterStore
     }
 
     // The one retry rule. An IOException that is not a missing file or folder most often means another
-    // handle holds the file: a save or a list, in this process or in the other front end. Wait and try
+    // handle holds the file: a save or a list, in this process or in another. Wait and try
     // again until HeldFor has gone, then let that exception through as it is, since its message names the
     // file. Any other IOException, such as a path too long, waits the same HeldFor before it is thrown.
     // Only the open is retried, never a read or a write. The type of the exception decides, not a Windows
