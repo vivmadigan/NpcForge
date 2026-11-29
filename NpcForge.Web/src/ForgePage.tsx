@@ -9,6 +9,7 @@ import {
   type InterviewId,
   type InterviewStep,
   type RunResult,
+  type RunStep,
 } from './api';
 import { Confirmation } from './Confirmation';
 import { Frame } from './Frame';
@@ -37,10 +38,11 @@ type Settled =
   | { kind: 'saved'; scene: string; interview: InterviewId; number: number };
 
 // A call to the seam is out. `from` is the step the GM just left, drawn under the fade (ADR-018
-// decision 8). A state opened by name has none, so it shows black at once.
-type Waiting =
+// decision 8). A state opened by name has none, so it shows black at once. `step` is the last one the
+// API named, or null until it names one (ADR-021 decision 8).
+export type Waiting =
   | { kind: 'reading'; scene: string; from?: Settled } // waiting on the interviewer
-  | { kind: 'writing'; scene: string; interview: InterviewId; from?: Settled };
+  | { kind: 'writing'; scene: string; interview: InterviewId; step: RunStep | null; from?: Settled };
 
 // The page holds one of these and draws from it with one switch (principle-model-the-domain). Each
 // is plain data, so a state can be opened by name (ADR-017 decision 6). Every step after the first
@@ -123,8 +125,10 @@ export function ForgePage({
     await settle(scene, async () => afterInterview(scene, await answer(interview, text)));
   }
   async function roll(scene: string, interview: InterviewId) {
-    setState({ kind: 'writing', scene, interview, from: leaving() });
-    await settle(scene, async () => afterRoll(scene, interview, await rollAndWrite(interview)));
+    const from = leaving();
+    const show = (step: RunStep | null) => setState({ kind: 'writing', scene, interview, step, from });
+    show(null);
+    await settle(scene, async () => afterRoll(scene, interview, await rollAndWrite(interview, show)));
   }
   async function keep(scene: string, interview: InterviewId, character: Written) {
     await settle(
@@ -372,7 +376,7 @@ export function ForgePage({
       <div className="under" inert={waiting !== null} aria-hidden={waiting !== null ? true : undefined}>
         {shown && frame(shown)}
       </div>
-      {waiting && <Wait kind={waiting.kind} fade={waiting.from !== undefined} />}
+      {waiting && <Wait waiting={waiting} />}
     </>
   );
 }

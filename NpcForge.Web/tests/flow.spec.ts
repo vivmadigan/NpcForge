@@ -27,13 +27,15 @@ async function expectCharacter(page: Page, name: string, sheet: string) {
   expect(words(await shown.innerText())).toEqual(words(sheet));
 }
 
-// The character the API sent for the roll the click starts. The page must show this one.
+// The character the API sent for the roll the click starts, in its answer's result event. The page must
+// show this one.
 async function rolled(page: Page, click: () => Promise<void>): Promise<Written> {
   const answered = page.waitForResponse(
     (response: Response) => /\/api\/interviews\/[^/]+\/characters$/.test(new URL(response.url()).pathname),
   );
   await click();
-  const body: Written = await (await answered).json();
+  const [, result] = (await (await answered).text()).match(/^event: result\ndata: (.*)$/m)!;
+  const body: Written = JSON.parse(result);
   expect(body.kind).toBe('written');
   return body;
 }

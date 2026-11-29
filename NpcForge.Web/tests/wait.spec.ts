@@ -83,11 +83,16 @@ test.describe('with less motion asked for', () => {
     expect(await contrastFindings(page)).toEqual([]);
   });
 
-  test('on a phone held sideways the wait fits the window', async ({ page }) => {
-    await page.setViewportSize({ width: 844, height: 390 });
-    await page.goto('/?state=forge-writing');
-    await expect(status(page).getByText('This takes a little while.')).toBeInViewport({ ratio: 1 });
-  });
+  for (const [where, size] of [
+    ['on a phone held sideways', { width: 844, height: 390 }],
+    ['in a short laptop window', { width: 1280, height: 600 }],
+  ] as const) {
+    test(`${where} the wait fits the window`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto('/?state=forge-writing');
+      await expect(status(page).getByText('This takes a little while.')).toBeInViewport({ ratio: 1 });
+    });
+  }
 });
 
 test.describe('with normal motion', () => {
@@ -114,6 +119,70 @@ test.describe('with normal motion', () => {
     await expect(status(page)).toBeVisible();
     expect(await contrastFindings(page)).toEqual([]);
   });
+});
+
+// ADR-021 decision 8: the wait marks the step that is really happening. The API's own events for a roll,
+// handed to the page one at a time, when the test says, so each step stays up for as long as the test
+// looks (lesson 021). Call it before the page opens.
+async function holdTheEvents(page: Page): Promise<() => Promise<void>> {
+  await page.addInitScript(() => {
+    const fetched = window.fetch;
+    window.fetch = async (path, init) => {
+      const answer = await fetched(path, init);
+      if (!String(path).endsWith('/characters')) return answer;
+      const events = (await answer.text()).split(/(?<=\n\n)/);
+      const body = new ReadableStream({
+        start(controller) {
+          Object.assign(window, { nextEvent: () => controller.enqueue(new TextEncoder().encode(events.shift())) });
+        },
+      });
+      return new Response(body, answer);
+    };
+  });
+  return async () => {
+    await page.waitForFunction(() => 'nextEvent' in window);
+    await page.evaluate(() => (window as unknown as { nextEvent(): void }).nextEvent());
+  };
+}
+
+test('while a roll runs, the wait marks each step as the API says it begins', async ({ page }) => {
+  const nextEvent = await holdTheEvents(page);
+  await page.goto('/');
+  await toConfirmation(page, 'We want the name of a fence.');
+  await page.getByRole('button', { name: 'ROLL IT' }).click();
+  const steps = status(page).getByRole('listitem');
+  const happening = status(page).locator('[aria-current="step"]');
+
+  // The API has answered, and the page has been told of no step, so none is marked.
+  await page.waitForFunction(() => 'nextEvent' in window);
+  await expect(steps).toHaveText(['Rolling the dice', 'Finding a name', 'Writing the character']);
+  await expect(happening).toHaveCount(0);
+  const wait = await status(page).elementHandle();
+
+  await nextEvent();
+  await expect(steps).toHaveText(['Rolling the dice, now', 'Finding a name', 'Writing the character']);
+  await expect(happening).toContainText('Rolling the dice');
+  await nextEvent();
+  await expect(steps).toHaveText(['Rolling the dice, done', 'Finding a name, now', 'Writing the character']);
+  await expect(happening).toContainText('Finding a name');
+  expect(await contrastFindings(page)).toEqual([]);
+  await nextEvent();
+  await expect(steps).toHaveText(['Rolling the dice, done', 'Finding a name, done', 'Writing the character, now']);
+  await expect(happening).toContainText('Writing the character');
+
+  // One wait throughout, with the focus on it: a screen reader announces a change inside the region it
+  // knows, and not a new region.
+  expect(await wait!.evaluate((node) => node.isConnected)).toBe(true);
+  await expect(status(page)).toBeFocused();
+
+  await nextEvent();
+  await expect(page.getByRole('region', { name: 'Character sheet' })).toBeVisible();
+  await expect(status(page)).toHaveCount(0);
+
+  // A roll again is a roll of its own: the page has been told of none of its steps.
+  await page.getByRole('button', { name: 'ROLL AGAIN' }).first().click();
+  await expect(steps).toHaveText(['Rolling the dice', 'Finding a name', 'Writing the character']);
+  await expect(happening).toHaveCount(0);
 });
 
 // The page adds no wait of its own: the screen is up for as long as the API has not answered, and

@@ -88,6 +88,8 @@ public sealed class CharacterRun
     {
         try
         {
+            // Before the dice, so a roll the dice refuse has still told the front end that it began.
+            _report.Step(RunStep.Rolling);
             var brief = _dice.Roll(ask.RollArguments);
             var briefJson = BriefJson.Of(brief);
 

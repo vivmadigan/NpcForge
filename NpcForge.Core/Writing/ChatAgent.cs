@@ -16,8 +16,14 @@ public static class ChatAgent
     public static async Task<Written> WriteAsync(
         IChatClient client, ChatOptions options, IToolSource tools, WriterInput input, IRunReport report, CancellationToken ct)
     {
-        var name = input.Name ?? await Namer.RunAsync(client, options, input, report, ct);
+        var name = input.Name;
+        if (name is null)
+        {
+            report.Step(RunStep.Naming);
+            name = await Namer.RunAsync(client, options, input, report, ct);
+        }
 
+        report.Step(RunStep.Writing);
         var loop = new AgentLoop(client, tools, options, report);
 
         var system = SystemMessage(input.SkillDir, input.BriefJson);

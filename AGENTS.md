@@ -113,8 +113,8 @@ implementation and `haiku` for cheap checks. pstack's defaults name Fable; the m
   the core declares because what is behind it lives outside the process. There are two,
   `IChatClient` (the model) and `ICharacterStore` (one person's saves), and each new one needs an ADR
   and a second implementation that passes the same tests. Dice, the clock and skill text are not ports.
-  `IToolSource` is the loop's seam, and `IRunReport` is where a run's trace goes. Both are seams inside
-  the process, not ports.
+  `IToolSource` is the loop's seam, and `IRunReport` is where a run's trace and its steps go. Both are
+  seams inside the process, not ports.
 - One core, the adapters two front ends share, and front ends around them. An adapter one front end
   uses stays in that front end. A rule both front ends need goes in `NpcForge.Core`; an adapter to
   the outside world that both need goes in `NpcForge.Adapters`, which references the core and the

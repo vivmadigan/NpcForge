@@ -1,6 +1,6 @@
 // ADR-017 decision 3: the one place a page gets data. Every function here calls one route of
 // NpcForge.Api through the dev server's /api proxy (vite.config.ts), and returns the API's answer
-// alone (ADR-019, decisions 3 and 8). Outcomes are bodies; every fault, or no answer at all, throws
+// alone (ADR-019, decisions 3 and 8). Outcomes are returned; every fault, or no answer at all, throws
 // the one ApiError, which each page shows in its failure state (decision 4). No page imports the
 // made-up data, which only the named states hold.
 
@@ -30,6 +30,11 @@ export type InterviewStep =
   | { kind: 'question'; interview: InterviewId; field: string; question: string } // a place or role is missing
   | { kind: 'confirm'; interview: InterviewId; entries: ConfirmEntry[] }
   | Stopped;
+
+// The steps of a roll, in the order they happen, as the API names them on the wire (ADR-021 decision
+// 8). One list, and the type comes from it.
+export const runSteps = ['rolling', 'naming', 'writing'] as const;
+export type RunStep = (typeof runSteps)[number];
 
 // No page shows the brief, so it does not cross the seam (ADR-018 decision 9).
 export type RunResult =
@@ -63,26 +68,32 @@ export class ApiError extends Error {
 }
 
 // The API's faults are problem details, and the answer of anything in front of it, such as the dev
-// server's proxy when nothing listens behind it, may have no JSON body at all.
-async function faultOf(response: Response): Promise<ApiError> {
-  const problem: { detail?: unknown } | null = await response.json().catch(() => null);
-  return new ApiError(
-    response.status,
-    typeof problem?.detail === 'string' ? problem.detail : `${response.status} ${response.statusText}`,
-  );
+// server's proxy when nothing listens behind it, may have no JSON body at all. A roll's fault may also
+// arrive as an event, and goes through here too, so the page shows the same words for both (ADR-021
+// decision 8).
+function faultOf(status: number, reason: string, problem: { detail?: unknown } | null): ApiError {
+  return new ApiError(status, typeof problem?.detail === 'string' ? problem.detail : `${status} ${reason}`);
 }
+
+const noAnswer = () => new ApiError(0, 'The API did not answer.');
 
 // fetch rejects only when no answer came, such as a dropped connection, and its error names no
 // status. It becomes the same ApiError, so a page catches one type (ADR-019 decision 4, its last row).
-async function call<Body>(path: string, init?: RequestInit): Promise<Body> {
+async function request(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(path, init);
   } catch {
-    throw new ApiError(0, 'The API did not answer.');
+    throw noAnswer();
   }
-  if (!response.ok) throw await faultOf(response);
-  return response.json();
+  if (!response.ok) {
+    throw faultOf(response.status, response.statusText, await response.json().catch(() => null));
+  }
+  return response;
+}
+
+async function call<Body>(path: string, init?: RequestInit): Promise<Body> {
+  return (await request(path, init)).json();
 }
 
 // A request that sends a body sends it as JSON, which is what the API's minimal routes read.
@@ -105,9 +116,39 @@ export async function answer(interview: InterviewId, text: string): Promise<Inte
   return call(`/api/interviews/${at(interview)}/answers`, sending('POST', { text }));
 }
 
-// The yes, and "again": new dice for the same scene and answers, a name, a sheet. Saves nothing.
-export async function rollAndWrite(interview: InterviewId): Promise<RunResult> {
-  return call(`/api/interviews/${at(interview)}/characters`, sending('POST'));
+// One event of a roll's answer, as the API writes it: an `event:` line, then a `data:` line of JSON.
+type RollEvent =
+  | { event: 'step'; data: { step: RunStep } }
+  | { event: 'result'; data: RunResult }
+  | { event: 'failed'; data: { status: number; title: string; detail?: string } };
+
+function eventOf(block: string): RollEvent {
+  const [event, data] = block.split('\n');
+  return { event: event.slice('event: '.length), data: JSON.parse(data.slice('data: '.length)) } as RollEvent;
+}
+
+// The yes, and "again": new dice for the same scene and answers, a name, a sheet. Saves nothing. The
+// answer is a stream, and `onStep` hears each step as it begins (ADR-021 decision 8). It is read with a
+// reader, because Safari cannot loop over a stream.
+export async function rollAndWrite(interview: InterviewId, onStep: (step: RunStep) => void): Promise<RunResult> {
+  const response = await request(`/api/interviews/${at(interview)}/characters`, sending('POST'));
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let unread = '';
+  for (;;) {
+    // A read that fails and a stream that ends with no result are both no answer.
+    const read = await reader.read().catch(() => null);
+    if (read === null || read.done) throw noAnswer();
+
+    // Bytes arrive cut anywhere. A blank line ends an event, and what follows the last one waits.
+    const blocks = (unread + read.value).split('\n\n');
+    unread = blocks.pop()!;
+    for (const block of blocks) {
+      const { event, data } = eventOf(block);
+      if (event === 'result') return data;
+      if (event === 'failed') throw faultOf(data.status, data.title, data);
+      onStep(data.step);
+    }
+  }
 }
 
 // Keeps a written character and returns its number. A second save of one draft returns the first

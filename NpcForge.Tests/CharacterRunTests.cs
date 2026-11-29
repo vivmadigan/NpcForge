@@ -61,6 +61,45 @@ public class CharacterRunTests
         Assert.Equal(expected, new[] { first.Draft.Brief, second.Draft.Brief }.Select(BriefJson.Of));
     }
 
+    // ADR-021, decision 8: the steps are what a front end shows while a roll runs, so each is reported when
+    // it happens and one the roll never reached is not reported at all. A character that was written went
+    // through all three.
+    [Fact]
+    public async Task A_written_roll_reports_rolling_naming_and_writing_in_that_order()
+    {
+        var report = new ListReport();
+
+        var rolled = await Run(new StandInChatClient(), report).RollAndWriteAsync(new Ask(RollArgs(), null), CancellationToken.None);
+
+        Assert.IsType<Rolled.Written>(rolled);
+        Assert.Equal([RunStep.Rolling, RunStep.Naming, RunStep.Writing], report.Steps);
+    }
+
+    // No name followed the dice, so the writer was never called and its step never comes.
+    [Fact]
+    public async Task A_roll_with_no_name_after_the_dice_reports_naming_last()
+    {
+        var report = new ListReport();
+
+        var rolled = await Run(NamerStandIn.Always(new NamerStandIn.Turn((["Qq", "q"], "Q"))), report)
+            .RollAndWriteAsync(new Ask(RollArgs(), null), CancellationToken.None);
+
+        Assert.IsType<Rolled.NoName>(rolled);
+        Assert.Equal([RunStep.Rolling, RunStep.Naming], report.Steps);
+    }
+
+    // The dice refused a field before the namer, and the front end has still been told that a roll began.
+    [Fact]
+    public async Task A_roll_the_dice_refuse_reports_rolling_and_nothing_after()
+    {
+        var report = new ListReport();
+
+        var rolled = await Run(new StandInChatClient(), report).RollAndWriteAsync(new Ask([], null), CancellationToken.None);
+
+        Assert.IsType<Rolled.Refused>(rolled);
+        Assert.Equal([RunStep.Rolling], report.Steps);
+    }
+
     // The cap is the run's own and outermost, so the call that would pass it is never sent. The stand-in
     // reports a whole cap's tokens in one call, so the interviewer's first call spends it.
     [Fact]

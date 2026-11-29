@@ -1,5 +1,9 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;               // UnreachableException
+using System.Net.ServerSentEvents;      // SseItem
+using System.Runtime.CompilerServices;  // EnumeratorCancellation
+using System.Threading.Channels;
+using Microsoft.AspNetCore.Http.HttpResults;        // ProblemHttpResult
 using Microsoft.Extensions.AI;
 
 namespace NpcForge.Api;
@@ -25,10 +29,12 @@ public sealed class Forge(ModelChoice model, int? seed, ICharacterStore store, I
     // One interview. Its run, with the cap and dice inside it, lives and dies with it, so a roll again
     // takes the next dice and draws on the same allowance, as in the console (ADR-013, decision 3). The
     // gate lets one request at a time work on it, because the run is no safer across threads than its
-    // Dice and SpendingCap are.
-    private sealed class Interview(CharacterRun run, SceneDraft draft)
+    // Dice and SpendingCap are. The run's report is here too, so each roll can point the steps at its own
+    // stream.
+    internal sealed class Interview(CharacterRun run, ApiReport report, SceneDraft draft)
     {
         public CharacterRun Run { get; } = run;
+        public ApiReport Report { get; } = report;
         public SceneDraft Draft { get; } = draft;
         public SemaphoreSlim Gate { get; } = new(1, 1);
     }
@@ -64,14 +70,15 @@ public sealed class Forge(ModelChoice model, int? seed, ICharacterStore store, I
         // The id comes first, so the run's own lines, the dice line and the reading of the scene among
         // them, are logged under it.
         var id = NewId();
-        var run = new CharacterRun(client, model.Provider, model.Model, seed, new ApiReport(log, id));
+        var report = new ApiReport(log, id);
+        var run = new CharacterRun(client, model.Provider, model.Model, seed, report);
         switch (await run.ReadAsync(scene, ct))
         {
             case Read.Drafted drafted:
-                _interviews[id] = new Interview(run, drafted.Draft);
+                _interviews[id] = new Interview(run, report, drafted.Draft);
                 return StepOf(id, drafted.Draft);
             case Read.Stopped stopped:
-                return Stopped(stopped.Message);
+                return Results.Ok(new StoppedStep(stopped.Message));
             default:
                 throw new UnreachableException();
         }
@@ -98,12 +105,16 @@ public sealed class Forge(ModelChoice model, int? seed, ICharacterStore store, I
     }
 
     // The GM's yes: roll, name and write, as the console's loop does. A second call on one interview is
-    // a roll again, and takes the interview's next dice.
+    // a roll again, and takes the interview's next dice. The answer is a stream of events, and a fault found
+    // here, before the first of them, keeps its status (ADR-021, decision 8).
     public async Task<IResult> RollAsync(string id, CancellationToken ct)
     {
         if (!_interviews.TryGetValue(id, out var interview))
             return NoInterview(id);
 
+        // The gate is let go between this and the roll, which takes it again for as long as it runs. A
+        // question once answered stays answered, so the ask still stands.
+        Ask ask;
         await interview.Gate.WaitAsync(ct);
         try
         {
@@ -113,22 +124,79 @@ public sealed class Forge(ModelChoice model, int? seed, ICharacterStore store, I
                 return Problems.Of(StatusCodes.Status409Conflict, "A question is still open",
                     $"Answer every question before rolling. {open.Name} has no answer.");
 
-            var ask = new Ask(interview.Draft.RollArguments(), interview.Draft.Scene);
-            return await interview.Run.RollAndWriteAsync(ask, ct) switch
+            ask = new Ask(interview.Draft.RollArguments(), interview.Draft.Scene);
+        }
+        finally
+        {
+            interview.Gate.Release();
+        }
+
+        return TypedResults.ServerSentEvents(RollEvents(interview, ask, ct));
+    }
+
+    // One roll as its events: a `step` as each step begins, then one `result` or one `failed`. The gate is
+    // let go only once the roll has unwound, so no late step of a roll whose reader left reaches the next
+    // roll, and the two never share the run's dice.
+    internal async IAsyncEnumerable<SseItem<object>> RollEvents(
+        Interview interview, Ask ask, [EnumeratorCancellation] CancellationToken ct)
+    {
+        await interview.Gate.WaitAsync(ct);
+        try
+        {
+            var events = Channel.CreateUnbounded<SseItem<object>>();
+            interview.Report.OnStep = step => events.Writer.TryWrite(new SseItem<object>(RollStep.Of(step), "step"));
+
+            var roll = RollInto(events.Writer, interview, ask, ct);
+            try
             {
-                Rolled.Written written => Kept(written.Draft),
-                // No name followed the dice, so the writer was never called: nothing is written to keep.
-                Rolled.NoName noName => Results.Ok(new NoNameRun(noName.Message)),
-                Rolled.Refused refused => Problems.Of(StatusCodes.Status422UnprocessableEntity, "The dice refused the roll", refused.Reason),
-                Rolled.Stopped stopped => Stopped(stopped.Message),
-                _ => throw new UnreachableException(),
-            };
+                // Not cancelled with the request: the roll is, and it ends the channel when it stops.
+                await foreach (var item in events.Reader.ReadAllAsync(CancellationToken.None))
+                    yield return item;
+            }
+            finally
+            {
+                await roll;
+            }
         }
         finally
         {
             interview.Gate.Release();
         }
     }
+
+    // Runs the roll and writes its last event. A fault by now is past the first event, so it is an event too.
+    private async Task RollInto(ChannelWriter<SseItem<object>> events, Interview interview, Ask ask, CancellationToken ct)
+    {
+        try
+        {
+            events.TryWrite(await interview.Run.RollAndWriteAsync(ask, ct) switch
+            {
+                Rolled.Written written => Result(Kept(written.Draft)),
+                // No name followed the dice, so the writer was never called: nothing is written to keep.
+                Rolled.NoName noName => Result(new NoNameRun(noName.Message)),
+                Rolled.Refused refused => Failed(Problems.Of(StatusCodes.Status422UnprocessableEntity, "The dice refused the roll", refused.Reason)),
+                Rolled.Stopped stopped => Result(new StoppedStep(stopped.Message)),
+                _ => throw new UnreachableException(),
+            });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The reader left, so there is nobody to tell.
+        }
+        catch (Exception fault)
+        {
+            interview.Report.Fault(fault);
+            events.TryWrite(Failed(Problems.Unexpected()));
+        }
+        finally
+        {
+            events.Complete();
+        }
+    }
+
+    private static SseItem<object> Result(object body) => new(body, "result");
+
+    private static SseItem<object> Failed(ProblemHttpResult problem) => new(problem.ProblemDetails, "failed");
 
     // Keeps a draft in the saves. Only the first call saves: the rest get its number.
     public async Task<IResult> SaveAsync(string id)
@@ -175,14 +243,12 @@ public sealed class Forge(ModelChoice model, int? seed, ICharacterStore store, I
             : Results.Ok(new ConfirmStep(id, [.. draft.Settled().Select(line => new ConfirmEntry(line.Field.Name, line.Value))]));
 
     // A written draft is held under a new id, which a save is made from.
-    private IResult Kept(Draft draft)
+    private WrittenRun Kept(Draft draft)
     {
         var id = NewId();
         _drafts[id] = new KeptDraft(draft);
-        return Results.Ok(new WrittenRun(id, draft.Written.Name.Full, draft.Written.Text));
+        return new WrittenRun(id, draft.Written.Name.Full, draft.Written.Text);
     }
-
-    private static IResult Stopped(string message) => Results.Ok(new StoppedStep(message));
 
     private static IResult NoInterview(string id) =>
         Problems.Of(StatusCodes.Status404NotFound, "No such interview", $"No interview with id {id} is held. A restart of the API forgets every interview.");

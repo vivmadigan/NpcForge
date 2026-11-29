@@ -12,7 +12,8 @@
   decision 7 said it keeps its signature, because the record it returned held the same two values. The
   core's ban is on all of `System.Console`, not on `Console.Error` alone. `IRunReport` has only `Trace` until row 8, and `Step`
   and `RunStep` arrive with it, their first reader. In Consequences, "no longer holds after PR 3" means
-  row 4.
+  row 4. Amended 2026-11-29, when row 8 was built: by the owner's choice, its check that the Container
+  Apps ingress passes the stream on moves to the deploy PR (row 9).
 - **Date:** 2026-11-27
 - **Supersedes:** no record whole. It amends ADR-014 (decisions 3, 4 and 7, and three
   consequences), ADR-016 (decision 4), ADR-017 (decisions 2 and 3) and ADR-019 (decisions 2 to 10,

@@ -88,22 +88,27 @@ The website runs the same core calls in the same order, one request per step ("T
 character; the saved page lists the saves at `/saved` and opens one at `/saved/<number>`. A page gets
 data only through the functions of `src/api.ts`, each one route of `NpcForge.Api`, called as
 `/api` on the page's own address and forwarded by `vite.config.ts` to `API_HTTP` (set by the AppHost)
-or `http://localhost:5180` (ADR-017, ADR-019 decision 8). The folder is not in `NpcForge.slnx`, so
+or `http://localhost:5180` (ADR-017, ADR-019 decision 8). The proxy passes a roll's events on as
+they come, a closed page reaches the API through it, and an API that is cut off in the middle of an
+answer ends the page's (`tests/proxy.spec.ts`, lesson 023). The folder is not in `NpcForge.slnx`, so
 `dotnet build` and `dotnet test` never start Node.
 
 The forge page holds one `ForgeState` and draws it with one switch; one step replaces the last, and
-the GM's scene stays above every step after the first. The confirmation is the scene and a few
-sentences that `src/sentences.ts` writes from the fields the scene settled, and no page shows the
-rolled brief (ADR-018). Colours, typefaces and type sizes live in `src/tokens.css`; the cavern, the
-flame, the title and the pixel art are drawn in code, and no text sits on the cavern (lesson 019).
-`Sheet.tsx` hands a sheet to `react-markdown` whole and never reads its meaning.
+the GM's scene stays above every step after the first. While a roll runs, the wait marks the step
+the API named last, and none until it names one, so it never shows a step that is not happening
+(ADR-021 decision 8). The confirmation is the scene and a few sentences that `src/sentences.ts`
+writes from the fields the scene settled, and no page shows the rolled brief (ADR-018). Colours,
+typefaces and type sizes live in `src/tokens.css`; the cavern, the flame, the title and the pixel
+art are drawn in code, and no text sits on the cavern (lesson 019). `Sheet.tsx` hands a sheet to
+`react-markdown` whole and never reads its meaning.
 
 Every fault throws one `ApiError` with the API's message, and each page shows its one failure state
-(ADR-019 decision 4). With no API behind the proxy the message is `502 Bad Gateway`; a request that
-gets no answer at all has status 0 and `The API did not answer.` After a failed save the forge page
-keeps the character and offers the save again first, because a new roll costs money and a second
-save of one draft is safe. It does not say nothing was saved: a lost answer may hide a save that
-landed. A 404 from `loadSave` is "no save numbered", not a fault.
+(ADR-019 decision 4). A roll's `failed` event throws the one its status would have, and a stream
+that ends with no result is no answer at all. With no API behind the proxy the message is `502 Bad
+Gateway`; a request that gets no answer at all has status 0 and `The API did not answer.` After a
+failed save the forge page keeps the character and offers the save again first, because a new roll
+costs money and a second save of one draft is safe. It does not say nothing was saved: a lost answer
+may hide a save that landed. A 404 from `loadSave` is "no save numbered", not a fault.
 
 Each state opens by name, as `?state=<name>` on its own path. `src/madeUp/states.ts` is the one table
 of them, so a state that no longer fits its page fails `tsc`. `src/madeUp/` holds their data, and its
@@ -123,22 +128,28 @@ a `ModelChoice` and one `Forge`. Each route is one function of `src/api.ts`, and
 | `GET /api/saves/{number}` | One save: number, joined name and sheet |
 | `POST /api/interviews` | The scene in one go; the first step |
 | `POST /api/interviews/{id}/answers` | One answer; the next step |
-| `POST /api/interviews/{id}/characters` | A character; a second call rolls again on the interview's next dice |
+| `POST /api/interviews/{id}/characters` | A stream: each step as it begins, then the character; a second call rolls again on the interview's next dice |
 | `PUT /api/drafts/{id}/save` | The save's number; a second save of one draft returns the first's |
 
 A step is a 200 body with a `kind`: `question`, `confirm` (the settled fields, null for a want not
-given, nothing for a field the dice will pick) or `stopped` (the cap). A roll is `written`, `no-name`
-or `stopped`. The brief does not cross. The wire records (`ForgeBodies.cs`, `SaveBodies.cs`) are the
-API's own, so a rename in the core cannot rename a field the page reads, and `ApiFieldNamesTests`
-holds `briefFields` in `src/api.ts` equal to `Dice.Fields`.
+given, nothing for a field the dice will pick) or `stopped` (the cap). A roll's answer is
+server-sent events, because it is the slow call and the page shows what it is doing: a `step` as
+each begins, then one `result` (`written`, `no-name` or `stopped`) or one `failed` with problem
+details (ADR-021 decision 8). The brief does not cross. The wire records (`ForgeBodies.cs`,
+`SaveBodies.cs`) are the API's own, so a rename in the core cannot rename a field the page reads,
+and `ApiFieldNamesTests` holds `briefFields` in `src/api.ts` equal to `Dice.Fields`.
 
 `Forge` is one singleton holding every interview and kept draft in memory; nothing expires, so a
-restart turns the page's ids into 404s. An interview holds its `CharacterRun`, its `SceneDraft` and a
-gate that lets one request at a time work on it, because the run is no safer across threads than its
-dice and its cap. It runs `CharacterRun.ReadAsync` and `RollAndWriteAsync` where the console runs
-`InterviewAsync` and `RollAndWriteAsync`, and `ForgeApiTests` holds every request it sends a model
-equal to the console's for one seed. A kept draft holds the task of its first save, so a
-double click saves once; a save that faulted is forgotten, so a retry can try again.
+restart turns the page's ids into 404s. An interview holds its `CharacterRun`, its `SceneDraft` and
+a gate that lets one request at a time work on it, because the run is no safer across threads than
+its dice and its cap. The report is the interview's and a stream is one roll's, so a roll points the
+steps at its own stream inside the gate, and lets the gate go only once it has unwound, or a late
+step of a roll whose tab closed would reach the next one. Closing the tab cancels the roll; a model
+call already sent may still be billed. It runs `CharacterRun.ReadAsync` and `RollAndWriteAsync`
+where the console runs `InterviewAsync` and `RollAndWriteAsync`, and `ForgeApiTests` holds every
+request it sends a model equal to the console's for one seed. A kept draft holds the task of its
+first save, so a double click saves once; a save that faulted is forgotten, so a retry can try
+again.
 
 Its settings are in `ForgeSettings` and `SavesPath`, and AGENTS.md "Build and run" says how a free
 run sets them. They carry the app's prefix because the host reads every environment variable as a
@@ -156,8 +167,10 @@ Faults are problem details. A model that cannot be built (no key, or the offline
 mapped around the client's creation alone, because its error type is one a bug elsewhere throws too.
 A save file that will not parse is a 500 with the store's message; the routes catch
 `InvalidDataException` only. A file held longer than the store waits ("Storage"), and any other
-fault, reaches the host as the bug it is. The spending cap and no name are 200 bodies, because the page shows them
-as states.
+fault, reaches the host as the bug it is. A roll's fault past its first event cannot be a status, so
+it is a `failed` event in the same shape, and the forge logs it, because the host never sees it. The
+spending cap and no name are outcomes with a `kind`, not faults, because the page shows them as
+states.
 
 `StandInChatClient` is the free, scripted model for `stand-in`. It tells the namer by its system
 message and the interviewer by the `record_answer` tool it is offered; the writer is the rest. It
@@ -343,9 +356,11 @@ names the guidance it was given, for example
 ## Traces
 
 Stdout is the answer. The core hands each trace line to the `IRunReport` its run was given and never
-writes to the console (ADR-021). The console's report (`ConsoleReport`) writes each line to stderr with
-its prefix, so one console reads as one trace. The API's (`ApiReport`) logs each line at Information
-under the id of the interview that wrote it, so interviews running at once can be told apart.
+writes to the console (ADR-021). The console's report (`ConsoleReport`) writes each line to stderr
+with its prefix, so one console reads as one trace. The API's (`ApiReport`) logs each line at
+Information under the id of the interview that wrote it, so interviews running at once can be told
+apart. The report also hears each step of a roll as it begins (`RunStep`): the API sends it to the
+page, and the console, whose trace already says where a run is, does nothing with it.
 
 | Prefix | From | Says |
 | --- | --- | --- |

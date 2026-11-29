@@ -13,6 +13,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- For two tests of what a request never reaches, or only by a race: a roll the dice refuse, and a
+         roll's stream that waits for another's. -->
+    <InternalsVisibleTo Include="NpcForge.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The website's back end: the core for every rule, the adapters for the file store and the model
          clients. The vendor packages come through the adapters, so none is named here
          (ADR-019, decision 1). -->

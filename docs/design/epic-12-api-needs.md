@@ -36,15 +36,15 @@ with the answer. The types are in `api.ts` and are not repeated here. A state na
 - **The page needs** the same three answers as `startInterview`: the next question, the
   confirmation or the cap.
 
-### `rollAndWrite(interview)`
+### `rollAndWrite(interview, onStep)`
 
 - **Called by** the forge page from four places, each with the same interview id:
   - the yes on the confirmation (`forge-confirm`);
   - roll again on a written character (`forge-written`);
   - roll again after no name followed the dice (`forge-no-name`);
   - roll another after a save (`forge-saved`).
-- **While it waits** the page shows `forge-writing`: the same black screen and flame, with no
-  progress.
+- **While it waits** the page shows the same black screen and flame, with the roll's three steps. The
+  one `onStep` heard last is marked as happening (`forge-rolling`, `forge-naming`, `forge-writing`).
 - **The page needs** one of three answers:
   - a written character: a draft id, the joined name and the sheet as Markdown (`forge-written`).
     No brief is sent, because no page shows it (ADR-018 decision 9);
@@ -88,10 +88,10 @@ the scene after no name followed the dice. Each puts the scene back in the box.
 - **A save can be sent twice.** The page has no state between the click on save and the answer, so
   a second click on a slow connection sends `save` again. Either the API treats a second save of
   one draft as the first, or the page gains a saving state.
-- **The wait shows no progress.** `rollAndWrite` is the slow call: it rolls, then calls the model
-  for a name and again for the sheet. The page shows one line for all three steps and a flame that
-  burns until the answer. ADR-014 names a way for a run to report progress. If epic 6 uses it, this
-  signature changes and the wait screen can mark the step.
+- **The wait showed no progress.** `rollAndWrite` is the slow call: it rolls, then calls the model
+  for a name and again for the sheet. Epic 12's page showed one line for all three steps and a flame
+  that burns until the answer. Epic 6 streams the steps, so the signature has `onStep` and the wait
+  marks the step (ADR-021 decision 8).
 - **The bar's count costs a list.** Every page load calls `listSaves` and uses its length. A
   count of its own would be cheaper.
 - **The page draws no failure but the cap and the missing name.** A dropped connection, a request

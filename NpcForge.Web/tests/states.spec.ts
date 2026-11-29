@@ -27,6 +27,14 @@ async function sceneShown(page: Page, scene: string) {
   await expect(page.getByRole('region', { name: 'Your scene' })).toContainText(scene);
 }
 
+// The wait for a roll: its title, its steps as a screen reader hears them, one line, and nothing to press.
+async function stepsShown(page: Page, steps: string[]) {
+  await expect(page.getByRole('heading', { name: 'AT THE FORGE' })).toBeVisible();
+  await expect(page.getByRole('status').getByRole('listitem')).toHaveText(steps);
+  await expect(page.getByText('This takes a little while.')).toBeVisible();
+  await expect(page.getByRole('button')).toHaveCount(0);
+}
+
 // What a user sees when the state has opened, written from the requirement and not read back from
 // the table. A state with no entry here still has to show something other than "No state named".
 const seen: Record<string, (page: Page) => Promise<void>> = {
@@ -95,13 +103,10 @@ const seen: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.getByText('Not rolled.')).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'DESCRIBE YOUR SCENE' })).toHaveValue(bakeryScene);
   },
-  'forge-writing': async (page) => {
-    await expect(page.getByRole('status')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'AT THE FORGE' })).toBeVisible();
-    await expect(page.getByText(/^The dice settle who they are, a name follows/)).toBeVisible();
-    // Nothing to press while the character is written.
-    await expect(page.getByRole('button')).toHaveCount(0);
-  },
+  'forge-rolling': (page) => stepsShown(page, ['Rolling the dice, now', 'Finding a name', 'Writing the character']),
+  'forge-naming': (page) => stepsShown(page, ['Rolling the dice, done', 'Finding a name, now', 'Writing the character']),
+  'forge-writing': (page) =>
+    stepsShown(page, ['Rolling the dice, done', 'Finding a name, done', 'Writing the character, now']),
   'forge-written': async (page) => {
     await sceneShown(page, bakeryScene);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('AldoBun Sourdough');
@@ -153,7 +158,7 @@ const seen: Record<string, (page: Page) => Promise<void>> = {
 };
 
 // The black screen covers the header, so a wait has none to find.
-const waits = ['forge-reading', 'forge-writing'];
+const waits = ['forge-reading', 'forge-rolling', 'forge-naming', 'forge-writing'];
 
 async function open(page: Page, path: string, name: string) {
   await page.goto(`${path}?state=${name}`);
