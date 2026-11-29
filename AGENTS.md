@@ -166,7 +166,8 @@ npm --prefix NpcForge.Web run screenshots          # free: rewrites docs/design/
   it fails if something holds its ports (5381 and 5382). Its first run waits for a cold .NET build.
   `dotnet test` still never starts Node.
 - Each PR runs the free suites on GitHub, on Linux (`.github/workflows/checks.yml`): `dotnet test`, and
-  `npm --prefix NpcForge.Web test` for the pages. `global.json` keeps both on SDK 10.
+  `npm --prefix NpcForge.Web test` for the pages. They do not replace the runs on Windows, because only
+  Windows checks the rule that a saves path names its drive. `global.json` keeps both on SDK 10.
 - `dotnet run --project NpcForge.AppHost` points the API at `NpcForge.Console/characters.json`,
   which holds my saves, unless `NPCFORGE_CHARACTERS` is set. For any run of yours, set it to the
   absolute path of a scratch file. The API refuses to start with no path or a relative one, and never
