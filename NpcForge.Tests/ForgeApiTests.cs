@@ -151,7 +151,7 @@ public class ForgeApiTests : IDisposable
         // The console's way: the whole interview, then two rolls on the one run, over the recorder where
         // RecordingChatClient sits.
         var coreLog = new RequestLog(new StandInChatClient());
-        var run = new CharacterRun(coreLog, "stand-in", Model, Seed);
+        var run = new CharacterRun(coreLog, "stand-in", Model, Seed, new ListReport());
         var gm = new StringReader(typed + "\n" + string.Concat(Asked.Select(field => TypedFor(field.Name) + "\n")) + "yes\n");
         var told = Assert.IsType<Interviewed.Told>(await run.InterviewAsync(gm, TextWriter.Null, CancellationToken.None));
         await run.RollAndWriteAsync(told.Ask, CancellationToken.None);

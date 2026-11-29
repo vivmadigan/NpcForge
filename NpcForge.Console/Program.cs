@@ -141,6 +141,9 @@ IChatClient client = ModelClients.Create(provider, model, config, run.Recording)
 if (recordTo is not null)
     client = new RecordingChatClient(client, recordTo, run.RecordedFlags());
 
+// Where the core's trace lines go: stderr, beside this file's own [app] lines.
+var report = new ConsoleReport();
+
 // The lab is one visible branch: it rolls once and writes every variant through the same
 // ChatAgent.WriteAsync a normal run uses. It saves nothing, and asks before any model call. It keeps its
 // own wiring, because only the console uses it: its own spending cap, options and dice, and the same dice
@@ -149,12 +152,12 @@ if (recordTo is not null)
 if (run.Lab is not null)
 {
     var labDice = new Dice(seed);
-    Console.Error.WriteLine(Dice.TraceLine(seed));
+    report.Trace(Dice.TraceLine(seed));
     try
     {
         var ended = await Lab.RunAsync(
             new SpendingCap(client, SpendingCap.TokensPerSession), ModelOptions.New(model), labDice, run, Console.In,
-            CancellationToken.None);
+            report, CancellationToken.None);
 
         // As a normal run does when no name follows the dice: the lab has said why, and it is a failure.
         if (ended.NoName)
@@ -170,7 +173,7 @@ if (run.Lab is not null)
 // The run: this session's one spending cap, one set of options and one Dice, which every step below draws
 // on, so a GM who keeps rolling reaches the cap. It prints the dice line. Nothing is saved when a step
 // stops, because only "save" saves and every stop comes before the question (ADR-013, decision 7).
-var characterRun = new CharacterRun(client, provider, model, seed);
+var characterRun = new CharacterRun(client, provider, model, seed, report);
 
 // Every tone the dice can roll needs a file in the skill folder. A gap is found now, before the
 // interview and before the writer is paid for, and not when a roll lands on that tone (ADR-009).

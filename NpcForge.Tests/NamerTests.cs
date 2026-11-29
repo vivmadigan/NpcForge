@@ -12,7 +12,7 @@ public class NamerTests
     private static WriterInput Input(string? scene = null) => new(Brief, scene, WriterInput.DefaultSkillDir);
 
     private static Task<NamedCharacter> Name(NamerStandIn model, string? scene = null) =>
-        Namer.RunAsync(model, new ChatOptions(), Input(scene), CancellationToken.None);
+        Namer.RunAsync(model, new ChatOptions(), Input(scene), new ListReport(), CancellationToken.None);
 
     // What the model was sent back for each of its give_name calls, in order.
     private static List<string> Results(NamerStandIn model) =>
@@ -151,7 +151,7 @@ public class NamerTests
         Assert.Contains("Race: dwarf\nGender: male\nFirst name", Namer.FirstMessage(male, scene: null));
         Assert.Contains("Race: dwarf\nGender: female\nFirst name", Namer.FirstMessage(Brief, scene: null));
         await Assert.ThrowsAnyAsync<Exception>(() =>
-            Namer.RunAsync(model, new ChatOptions(), new WriterInput(none, null, WriterInput.DefaultSkillDir), CancellationToken.None));
+            Namer.RunAsync(model, new ChatOptions(), new WriterInput(none, null, WriterInput.DefaultSkillDir), new ListReport(), CancellationToken.None));
         Assert.Empty(model.NamerCalls);
     }
 

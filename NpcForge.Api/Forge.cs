@@ -62,7 +62,7 @@ public sealed class Forge(ModelChoice model, int? seed, ICharacterStore store)
         }
 
         var id = NewId();
-        var run = new CharacterRun(client, model.Provider, model.Model, seed);
+        var run = new CharacterRun(client, model.Provider, model.Model, seed, new ApiReport());
         switch (await run.ReadAsync(scene, ct))
         {
             case Read.Drafted drafted:

@@ -79,7 +79,7 @@ public class SceneInterviewTests(ITestOutputHelper output)
         var screen = new StringWriter();
         var gm = new WatchedReader([SceneDraftTests.Tavern, reply], screen);
 
-        var told = await SceneInterview.RunAsync(model, new ChatOptions(), Fields, gm, screen, CancellationToken.None);
+        var told = await SceneInterview.RunAsync(model, new ChatOptions(), Fields, gm, screen, new ListReport(), CancellationToken.None);
 
         Assert.NotNull(told);
         Assert.Equal("Cant", told.RollArguments["obstacle"]);
@@ -107,7 +107,7 @@ public class SceneInterviewTests(ITestOutputHelper output)
         var screen = new StringWriter { NewLine = "\n" };
 
         var told = await SceneInterview.RunAsync(model, new ChatOptions(), Fields,
-            new StringReader(SceneDraftTests.Tavern + "\nhis tavern\ntavern owner\nyes\n"), screen, CancellationToken.None);
+            new StringReader(SceneDraftTests.Tavern + "\nhis tavern\ntavern owner\nyes\n"), screen, new ListReport(), CancellationToken.None);
 
         Assert.Equal(Fields.Count + 3, model.Calls);
         Assert.Contains("  obstacle: Cant   [inferred]", screen.ToString());
@@ -273,7 +273,7 @@ public class SceneInterviewTests(ITestOutputHelper output)
             var fields = Dice.Fields;
             var recorder = new RecordingChatClient(new ScriptedInterviewer([]), recording, []);
             await SceneInterview.RunAsync(
-                recorder, options, fields, new StringReader(scene + "\nno\n"), TextWriter.Null, CancellationToken.None);
+                recorder, options, fields, new StringReader(scene + "\nno\n"), TextWriter.Null, new ListReport(), CancellationToken.None);
 
             var run = await ConsoleProcess.RunAsync(
                 ["--provider", "replay", "--recording", recording],
@@ -395,7 +395,7 @@ public class SceneInterviewTests(ITestOutputHelper output)
     {
         var screen = new StringWriter { NewLine = "\n" };
         var told = await SceneInterview.RunAsync(
-            model, new ChatOptions(), Fields, new StringReader(typed), screen, CancellationToken.None);
+            model, new ChatOptions(), Fields, new StringReader(typed), screen, new ListReport(), CancellationToken.None);
         return (told, screen.ToString());
     }
 

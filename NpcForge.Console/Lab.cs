@@ -162,7 +162,8 @@ public static class Lab
     // Returns where the sheet is, with Folder null when the lab stopped before any sheet was written.
     // Whatever the lab throws, a folder it made itself and left empty is removed again.
     public static async Task<LabOutcome> RunAsync(
-        IChatClient client, ChatOptions options, Dice dice, RunOptions run, TextReader input, CancellationToken ct)
+        IChatClient client, ChatOptions options, Dice dice, RunOptions run, TextReader input, IRunReport report,
+        CancellationToken ct)
     {
         var plan = run.Lab ?? throw new ArgumentException("Lab.RunAsync needs a --lab run.");
         var blind = run.Mode == "blind";
@@ -192,7 +193,7 @@ public static class Lab
         LabOutcome outcome;
         try
         {
-            outcome = await RunInFolderAsync(client, options, dice, run, input, plan, blind, variants, folder, ct);
+            outcome = await RunInFolderAsync(client, options, dice, run, input, report, plan, blind, variants, folder, ct);
         }
         catch
         {
@@ -215,7 +216,7 @@ public static class Lab
     }
 
     private static async Task<LabOutcome> RunInFolderAsync(
-        IChatClient client, ChatOptions options, Dice dice, RunOptions run, TextReader input,
+        IChatClient client, ChatOptions options, Dice dice, RunOptions run, TextReader input, IRunReport report,
         LabPlan plan, bool blind, IReadOnlyList<LabVariant> variants, string folder, CancellationToken ct)
     {
         var probe = Path.Combine(folder, $".npcforge-probe-{Guid.NewGuid():N}");
@@ -310,7 +311,7 @@ public static class Lab
             // because its trace is a trace like any other.
             try
             {
-                name = await Namer.RunAsync(client, options, new WriterInput(briefJson, null, WriterInput.DefaultSkillDir), ct);
+                name = await Namer.RunAsync(client, options, new WriterInput(briefJson, null, WriterInput.DefaultSkillDir), report, ct);
             }
             catch (SpendingCapReachedException)
             {
@@ -331,7 +332,7 @@ public static class Lab
                 var writer = new WriterInput(item.BriefJson, null, item.Variant.SkillDir ?? WriterInput.DefaultSkillDir, name);
                 try
                 {
-                    var text = (await ChatAgent.WriteAsync(client, variantOptions, CharacterRun.WriterTools, writer, ct)).Text;
+                    var text = (await ChatAgent.WriteAsync(client, variantOptions, CharacterRun.WriterTools(report), writer, report, ct)).Text;
                     entries.Add(new LabEntry(item.Variant.Label, item.Take, item.SkillLine, text, null));
                 }
                 catch (SpendingCapReachedException)

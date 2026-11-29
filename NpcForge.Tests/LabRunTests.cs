@@ -71,7 +71,7 @@ public class LabRunTests : IDisposable
         LabOutcome ended;
         try
         {
-            ended = await Lab.RunAsync(client ?? model, options, dice, run, new StringReader(input), CancellationToken.None);
+            ended = await Lab.RunAsync(client ?? model, options, dice, run, new StringReader(input), new ConsoleReport(), CancellationToken.None);
         }
         finally
         {

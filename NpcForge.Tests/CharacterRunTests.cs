@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 using NpcForge.Api;
 using static NpcForge.Tests.RollArgumentsTests;    // RollArgs: the four answers every roll here starts from
@@ -5,8 +6,9 @@ using static NpcForge.Tests.RollArgumentsTests;    // RollArgs: the four answers
 namespace NpcForge.Tests;
 
 // One interview's run (ADR-021, decision 7), called directly on the API's stand-in model: each way a
-// step ends, and that a fault does not turn into one. That the API turns each ending into its HTTP answer
-// is ForgeApiTests'. The stand-in reports 1,000 tokens a call unless a test raises it to reach the cap.
+// step ends, that a fault does not turn into one, and that the run's trace goes to its report. That the
+// API turns each ending into its HTTP answer is ForgeApiTests'. The stand-in reports 1,000 tokens a call
+// unless a test raises it to reach the cap.
 public class CharacterRunTests
 {
     private const string Model = "stand-in-model";
@@ -15,6 +17,9 @@ public class CharacterRunTests
     // One choice word, "Wall", which the stand-in finds and records as the difficulty. The scene says
     // nothing of the fields the interview must ask for, so each is asked.
     private const string Scene = "The players meet a baker in a market town and ask about a stolen cart. She is a Wall.";
+
+    private static CharacterRun Run(IChatClient model, IRunReport? report = null, int? seed = Seed) =>
+        new(model, "stand-in", Model, seed, report ?? new ListReport());
 
     // What the GM types: the scene, an answer to each question the scene leaves open, then the answer to
     // "Roll this character?". A null answer is end of input.
@@ -29,7 +34,7 @@ public class CharacterRunTests
     public async Task A_roll_the_dice_refuse_is_Refused_with_the_dice_own_reason_and_no_model_is_called()
     {
         var log = new RequestLog(new StandInChatClient());
-        var run = new CharacterRun(log, "stand-in", Model, Seed);
+        var run = Run(log);
         var noArguments = new Dictionary<string, object?>();
         var reason = Assert.Throws<RollRefusedException>(() => new Dice(Seed).Roll(noArguments)).Reason;
 
@@ -47,7 +52,7 @@ public class CharacterRunTests
         var ask = new Ask(RollArgs(), null);
         var dice = new Dice(Seed);
         var expected = new[] { dice.Roll(ask.RollArguments), dice.Roll(ask.RollArguments) }.Select(BriefJson.Of).ToList();
-        var run = new CharacterRun(new StandInChatClient(), "stand-in", Model, Seed);
+        var run = Run(new StandInChatClient());
 
         var first = Assert.IsType<Rolled.Written>(await run.RollAndWriteAsync(ask, CancellationToken.None));
         var second = Assert.IsType<Rolled.Written>(await run.RollAndWriteAsync(ask, CancellationToken.None));
@@ -62,7 +67,7 @@ public class CharacterRunTests
     public async Task An_interview_that_reaches_the_cap_is_Stopped_with_the_caps_message_and_asks_nothing_more()
     {
         var log = new RequestLog(new StandInChatClient { TokensPerCall = SpendingCap.TokensPerSession });
-        var run = new CharacterRun(log, "stand-in", Model, Seed);
+        var run = Run(log);
 
         var interviewed = await run.InterviewAsync(Typed(null), TextWriter.Null, CancellationToken.None);
 
@@ -80,7 +85,7 @@ public class CharacterRunTests
     public async Task Anything_but_yes_is_NotYes_and_the_writer_is_never_called(string? answer)
     {
         var log = new RequestLog(new StandInChatClient());
-        var run = new CharacterRun(log, "stand-in", Model, Seed);
+        var run = Run(log);
 
         var interviewed = await run.InterviewAsync(Typed(answer), TextWriter.Null, CancellationToken.None);
 
@@ -97,7 +102,7 @@ public class CharacterRunTests
     public async Task A_model_fault_stays_an_exception_from_every_step(string step)
     {
         var fault = new HttpRequestException("500 from the model");
-        var run = new CharacterRun(new FaultsEveryCall(fault), "stand-in", Model, Seed);
+        var run = Run(new FaultsEveryCall(fault));
 
         Task attempt = step switch
         {
@@ -108,6 +113,46 @@ public class CharacterRunTests
         };
 
         Assert.Same(fault, await Assert.ThrowsAsync<HttpRequestException>(() => attempt));
+    }
+
+    // The dice line is the run's first line, whether a seed fixed the dice or not.
+    [Theory]
+    [InlineData(7, "[app] dice: seed 7")]
+    [InlineData(null, "[app] dice: random")]
+    public void A_run_opens_with_the_dice_line(int? seed, string line)
+    {
+        var report = new ListReport();
+
+        Run(new StandInChatClient(), report, seed);
+
+        Assert.Equal([line], report.Lines);
+    }
+
+    // Every trace line the core writes for a run, from the interview and then one roll, goes to the run's
+    // report, in the order the console showed them. The kinds are the first word of each line.
+    [Fact]
+    public async Task Every_line_of_a_runs_trace_goes_to_its_report_in_order()
+    {
+        var report = new ListReport();
+        var run = Run(new StandInChatClient(), report);
+
+        var told = Assert.IsType<Interviewed.Told>(await run.InterviewAsync(Typed("yes"), TextWriter.Null, CancellationToken.None));
+        Assert.IsType<Rolled.Written>(await run.RollAndWriteAsync(told.Ask, CancellationToken.None));
+
+        var kinds = report.Lines.Select(line => Regex.Match(line, @"^\[(\w+)\]").Groups[1].Value);
+        Assert.Equal(
+            [
+                "app",                                          // the dice
+                "skill", "loop", "tool", "tool", "loop",        // the interview's turns over the scene
+                "interview",
+                "app", "app", "app",                            // the model, the brief, the scene sent
+                "skill", "loop", "tool", "tool", "loop",        // the namer
+                "app",                                          // the name
+                "skill", "loop",                                // the writer
+            ],
+            kinds);
+        Assert.Equal("[app] dice: seed 7", report.Lines[0]);
+        Assert.Contains($"[app] stand-in {Model}", report.Lines);
     }
 
     private sealed class FaultsEveryCall(Exception fault) : IChatClient

@@ -13,36 +13,41 @@ public sealed record Draft(CharacterBrief Brief, Written Written);
 
 // One interview's run (ADR-021, decision 7): the interview, then every roll, name and write after it,
 // which the GM may repeat. It holds what all of them share, so the console and the website's API cannot
-// build it differently: the model inside one spending cap, one set of options and one Dice. A front end
-// keeps the order of events; this is the middle of it. Each step ends in a closed outcome (RunOutcomes),
-// so a stop is a case a front end handles and not an exception.
+// build it differently: the model inside one spending cap, one set of options, one Dice and the report
+// every trace line goes to. A front end keeps the order of events; this is the middle of it. Each step
+// ends in a closed outcome (RunOutcomes), so a stop is a case a front end handles and not an exception.
 public sealed class CharacterRun
 {
     private readonly SpendingCap _cap;
     private readonly ChatOptions _options;
     private readonly Dice _dice;
     private readonly string _provider;
+    private readonly IRunReport _report;
+    private readonly IToolSource _writerTools;
 
-    public CharacterRun(IChatClient model, string provider, string modelId, int? seed)
+    public CharacterRun(IChatClient model, string provider, string modelId, int? seed, IRunReport report)
     {
         // Outermost, so every model call this run makes, interview and writer alike, counts against one
         // allowance, and a refused call is never recorded or sent.
         _cap = new SpendingCap(model, SpendingCap.TokensPerSession);
         _options = ModelOptions.New(modelId);
         _provider = provider;
+        _report = report;
+        _writerTools = WriterTools(report);
 
         // The dice: one Dice for the whole run, seeded by the seed or random. Every roll in the run casts
         // from it, each roll again included, so under a seed the next roll takes the next dice and a run
         // with roll agains gives the same characters every time. A new Dice, or a re-seed, would roll the
         // first character again (ADR-013, decision 3). Only a seed seeds it.
         _dice = new Dice(seed);
-        Console.Error.WriteLine(Dice.TraceLine(seed));
+        report.Trace(Dice.TraceLine(seed));
     }
 
     // The writer's one tool, and the only list the writer is ever offered. Roll, save, load and list are
     // plain methods, never a tool in this list, so the model cannot see them, call them or skip the roll
-    // (ADR-014, decision 5). The lab writes through the same list.
-    public static IToolSource WriterTools { get; } = new ConsoleTool(Archetypes.Lookup);
+    // (ADR-014, decision 5). The lab writes through the same list. A method and not a property, because
+    // the tool traces its calls to the report it is given.
+    public static IToolSource WriterTools(IRunReport report) => new ConsoleTool(Archetypes.Lookup, report);
 
     // The model's turns over the scene, with no screen and no GM: what the website's API runs first. The
     // draft holds what the scene said, and the front end asks NextQuestion until it is null.
@@ -50,7 +55,7 @@ public sealed class CharacterRun
     {
         try
         {
-            return new Read.Drafted(await SceneInterview.ReadAsync(_cap, _options, Dice.Fields, scene, ct));
+            return new Read.Drafted(await SceneInterview.ReadAsync(_cap, _options, Dice.Fields, scene, _report, ct));
         }
         catch (SpendingCapReachedException stop)
         {
@@ -65,7 +70,7 @@ public sealed class CharacterRun
     {
         try
         {
-            return await SceneInterview.RunAsync(_cap, _options, Dice.Fields, gm, screen, ct) is { } told
+            return await SceneInterview.RunAsync(_cap, _options, Dice.Fields, gm, screen, _report, ct) is { } told
                 ? new Interviewed.Told(new Ask(told.RollArguments, told.Scene))
                 : new Interviewed.NotYes();
         }
@@ -90,16 +95,16 @@ public sealed class CharacterRun
 
             // The dice, made visible. Every trait in the writing should trace back to a value on this line,
             // and any that does not was invented by the model.
-            Console.Error.WriteLine($"[app] {_provider} {_options.ModelId}");
-            Console.Error.WriteLine($"[app] brief {briefJson}");
+            _report.Trace($"[app] {_provider} {_options.ModelId}");
+            _report.Trace($"[app] brief {briefJson}");
 
             // Shows in every run's record that the writer was given the scene. A count, not the text: the GM
             // typed it, and it is on the screen above.
             if (ask.Scene is not null)
-                Console.Error.WriteLine($"[app] scene sent ({ask.Scene.Length} chars)");
+                _report.Trace($"[app] scene sent ({ask.Scene.Length} chars)");
 
             var written = await ChatAgent.WriteAsync(
-                _cap, _options, WriterTools, new WriterInput(briefJson, ask.Scene, WriterInput.DefaultSkillDir), ct);
+                _cap, _options, _writerTools, new WriterInput(briefJson, ask.Scene, WriterInput.DefaultSkillDir), _report, ct);
             return new Rolled.Written(new Draft(brief, written));
         }
         catch (NoNameException ex)

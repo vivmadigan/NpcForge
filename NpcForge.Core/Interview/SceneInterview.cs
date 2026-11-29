@@ -27,6 +27,7 @@ public static class SceneInterview
         IReadOnlyList<RollField> fields,
         TextReader gm,
         TextWriter screen,
+        IRunReport report,
         CancellationToken ct)
     {
         screen.WriteLine(Greeting);
@@ -34,7 +35,7 @@ public static class SceneInterview
         if (scene is null)
             return null;
 
-        var draft = await ReadAsync(client, options, fields, scene, ct);
+        var draft = await ReadAsync(client, options, fields, scene, report, ct);
 
         // A field the scene left out and the dice cannot pick is asked for, in the roll's order
         // (ADR-010, decision 4). End of input here rolls nothing. The text comes from the field's own
@@ -69,6 +70,7 @@ public static class SceneInterview
         ChatOptions options,
         IReadOnlyList<RollField> fields,
         string scene,
+        IRunReport report,
         CancellationToken ct)
     {
         var draft = new SceneDraft(scene, fields);
@@ -77,7 +79,7 @@ public static class SceneInterview
         // quote are the GM's. AgentLoop only appends after them.
         var history = new List<ChatMessage>
         {
-            new(ChatRole.System, Instructions(fields)),
+            new(ChatRole.System, Instructions(fields, report)),
             new(ChatRole.User, scene),
         };
 
@@ -87,7 +89,7 @@ public static class SceneInterview
         string closing;
         try
         {
-            closing = await new AgentLoop(client, new RecordAnswer(draft).Tool(), options, maxTurns: fields.Count + 3)
+            closing = await new AgentLoop(client, new RecordAnswer(draft).Tool(report), options, report, maxTurns: fields.Count + 3)
                 .RunAsync(history, ct);
         }
         catch (TurnCapReachedException ex)
@@ -97,7 +99,7 @@ public static class SceneInterview
 
         // A trace only. Nothing the model says is read: what it recorded is in the draft (AGENTS.md,
         // never parse the model's prose).
-        Console.Error.WriteLine($"[interview] {closing}");
+        report.Trace($"[interview] {closing}");
 
         return draft;
     }
@@ -142,7 +144,7 @@ public static class SceneInterview
 
     // The interviewer skill, then the fields as the roll lists them, so a field added to the roll
     // reaches the model with no change here.
-    private static string Instructions(IReadOnlyList<RollField> fields)
+    private static string Instructions(IReadOnlyList<RollField> fields, IRunReport report)
     {
         // Read from next to the exe, as the writer's skill is. It is product: what the model is told.
         var skillPath = Path.Combine(AppContext.BaseDirectory, "skills", "scene-interviewer", "SKILL.md");
@@ -157,7 +159,7 @@ public static class SceneInterview
         var instructions = skill.TrimEnd() + "\n\n" + list + "\n";
 
         // The same fingerprint the writer's skill gets, over what the model is sent.
-        Console.Error.WriteLine($"[skill] {skillPath} ({instructions.Length} chars, {Fingerprint.Of(instructions)})");
+        report.Trace($"[skill] {skillPath} ({instructions.Length} chars, {Fingerprint.Of(instructions)})");
 
         return instructions;
     }
@@ -212,7 +214,7 @@ public static class SceneInterview
     // decides the label from the field's kind (ADR-007).
     private sealed class RecordAnswer(SceneDraft draft)
     {
-        public ConsoleTool Tool() => new(AIFunctionFactory.Create((Func<string, string, string, string>)Record, name: "record_answer"));
+        public ConsoleTool Tool(IRunReport report) => new(AIFunctionFactory.Create((Func<string, string, string, string>)Record, name: "record_answer"), report);
 
         [Description("Record what the GM said about one field of the character, with the GM's own words that say it.")]
         private string Record(

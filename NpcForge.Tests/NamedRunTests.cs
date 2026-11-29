@@ -76,9 +76,10 @@ public class NamedRunTests
             // The options Program.cs builds, so the replay compares like with like.
             var options = ModelOptions.New(run.Model);
             var client = new RecordingChatClient(model, file, run.RecordedFlags());
+            var report = new ListReport();
             try
             {
-                await ChatAgent.WriteAsync(client, options, CharacterRun.WriterTools, new WriterInput(brief, null, WriterInput.DefaultSkillDir), CancellationToken.None);
+                await ChatAgent.WriteAsync(client, options, CharacterRun.WriterTools(report), new WriterInput(brief, null, WriterInput.DefaultSkillDir), report, CancellationToken.None);
             }
             catch (NoNameException)
             {
