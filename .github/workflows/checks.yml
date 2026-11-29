@@ -51,7 +51,5 @@ jobs:
           node-version: 24
       - run: dotnet --info
       - run: npm ci
-      # The system libraries Chromium needs are not on the runner. `npm test` installs the browser
-      # itself (pretest), but never the libraries.
-      - run: npx playwright install --with-deps chromium
+      # `npm test` installs Chromium itself (pretest). The runner image already has its system libraries.
       - run: npm test
