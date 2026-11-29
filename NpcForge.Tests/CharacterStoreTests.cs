@@ -175,12 +175,18 @@ public sealed class FileCharacterStoreTests : CharacterStoreTests, IDisposable
     [Theory]
     [InlineData("saves.json")]
     [InlineData(@"..\saves.json")]
-    [InlineData("/c/Users/x/saves.json")]
     [InlineData(@"\Users\x\saves.json")]
     [InlineData("C:saves.json")]
     [InlineData(@"scratch\saves.json")]
     [InlineData(" /c/Users/x/saves.json")]
-    public void A_path_that_is_not_a_full_path_is_refused_and_named(string path)
+    public void A_path_that_is_not_a_full_path_is_refused_and_named(string path) => AssertRefusedAndNamed(path);
+
+    // The Git Bash form is a test of its own because on Linux it is a full path, and the store rightly
+    // takes it. Only on Windows is a path from the root, with no drive, not a full path.
+    [WindowsOnlyFact]
+    public void A_git_bash_path_with_no_drive_is_refused_and_named() => AssertRefusedAndNamed("/c/Users/x/saves.json");
+
+    private static void AssertRefusedAndNamed(string path)
     {
         var refusal = Assert.Throws<ArgumentException>(() => new FileCharacterStore(path));
 

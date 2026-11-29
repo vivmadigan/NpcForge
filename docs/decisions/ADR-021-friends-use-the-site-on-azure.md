@@ -1,6 +1,12 @@
 # ADR-021: Friends use the site on Azure, through one run that owns its cap and reports its steps
 
-- **Status:** accepted
+- **Status:** accepted. Amended 2026-11-29: the owner will not deploy yet, so decision 10's order
+  changes. The PRs left, each named by its row in that table, are: row 2; rows 3 and 4 as one; row 8;
+  row 5; row 6 without External ID; row 7. They need no account. The rest wait until the owner is
+  ready to deploy: External ID from row 6, with the owner's sign-in as its check; row 9; row 10; row 11.
+  Between row 6 and External ID, the local site runs only on the stand-in model (decision 3's first
+  lock). "PR n" elsewhere in this record means row n. The owner had 19 saves on that day, not 16, so
+  decision 5's copy takes every save the file then holds, in number order.
 - **Date:** 2026-11-27
 - **Supersedes:** no record whole. It amends ADR-014 (decisions 3, 4 and 7, and three
   consequences), ADR-016 (decision 4), ADR-017 (decisions 2 and 3) and ADR-019 (decisions 2 to 10,

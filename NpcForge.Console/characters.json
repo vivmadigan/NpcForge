@@ -360,5 +360,98 @@
       "family": "Rockhammer"
     },
     "text": "### Who they are\n**Hargrim Rockhammer** — He made the inn a place where his family could always find a warm meal; even now, he sets out one extra bowl when evening runs late.\n\n### Where they stand\nHargrim knows the players want the name of a fence. He won’t give it until they agree to help keep [the secret Hargrim is trying to keep buried] buried. For him, this is about protecting what he loves, not making a sale.\n\n### How they seem, and what is underneath\nHe greets them with hot bread and a fond, faintly patronising smile—then leans much too close, as if that’s the natural distance for a private conversation. Beneath the easy hospitality, he is worried about what might happen if the secret comes out. Saying no costs him; he knows they may need the name, but he won’t risk what he’s protecting.\n\n### Levers\n- **(characterWants: “to keep a secret buried”)** Promise plainly that you’ll help keep [the secret] buried. Hargrim searches your face, then gives a small, relieved nod. “All right. I’ll tell you the name. Just don’t let this become another thing people whisper over their cups.”\n- **(weakness: “is easily impressed by confident people”)** Speak with calm certainty about keeping your word. He straightens, impressed despite himself. “You sound like someone who knows what a promise is worth. Fine. The fence is [the fence’s name].”\n- **(tone: Heartfelt)** Acknowledge that he’s trying to protect something precious, rather than treating his silence as a game. He eases back a little. “Thank you for understanding. The name is [the fence’s name].”\n\n### Anti-levers\n- **(willNotDiscuss: “how much money they have”)** Ask what he’s being paid, or how much he has to lose. His smile fades. “That’s not what this is about. And I won’t discuss my money.”\n- **(characterWants: “to keep a secret buried”)** Treat the secret as gossip, or suggest you’ll spread it if he doesn’t cooperate. He goes quiet, hurt showing before he can hide it. “Then I can’t trust you with the name.”\n- **(mannerism: “invades personal space”; attitude: “condescending”)** Snap at him for crowding you or talk to him as if he’s too foolish to understand. He draws back, the warmth leaving his voice. “I was trying to make this easier for you. I won’t press you to stay.”\n\n### Afterwards\n- **Got it:** If they meet his price, he gives them the name and watches them leave with a quiet, hopeful gratitude.\n- **Didn’t:** If they won’t agree, he keeps the name to himself. He leaves the extra bread wrapped for them anyway.\n- **Made an enemy:** If they threaten to expose the secret or handle it carelessly, he shuts the conversation down and remembers who made him afraid."
+  },
+  "17": {
+    "brief": {
+      "setting": "tiny bakery",
+      "playersWant": null,
+      "difficulty": "SomeWork",
+      "occupation": "baker",
+      "characterWants": "to afford something they have their eye on",
+      "obstacle": "ForAPrice",
+      "attitude": "furious",
+      "mannerism": "invades personal space",
+      "weakness": "is easily distracted by gossip",
+      "willNotDiscuss": "how they lost a tooth",
+      "wrongAbout": "thinks a common animal is much more dangerous than it is",
+      "tone": "Comic",
+      "race": "goblin",
+      "nameLetter": "V",
+      "nameSyllables": "2",
+      "familyLetter": "O",
+      "gender": "Male",
+      "age": "MiddleAged",
+      "look": "short"
+    },
+    "name": {
+      "syllables": [
+        "Vim",
+        "ble"
+      ],
+      "family": "Ovenbottom"
+    },
+    "text": "## Their name\nVimble Ovenbottom\n\n## Read it to the table\n> You burst into a tiny bakery.  \n> A short, middle-aged male goblin is counting empty spaces on a croissant tray with the grave concentration of a magistrate tallying crimes.  \n> He crowds close, brandishing a croissant like official evidence.  \n> “Welcome! We’re out of personal space, so I’ll have to stand in yours.”\n\n## Who they are\nVimble once baked a croissant so perfectly crescent-shaped that he tried to appoint it deputy manager.\n\n## Where they stand\nVimble wants help catching whoever keeps stealing his croissants; he knows someone has been taking them, but not [who is stealing the croissants]. He sizes strangers up as potential suspects or assistants. For his goodwill—and any real help he might give in return—he wants enough payment to afford [what he has his eye on], which he guards like a pastry recipe.\n\n## How they seem, and what is underneath\nHe seems furious, and expresses it by crowding into people’s personal space and waving pastries at them. Under that outsize outrage, he is easily sidetracked by gossip. He is also convinced that [a common animal] is a terrifying danger to the bakery. Ask how he lost a tooth and he shuts the subject down immediately.\n\n## Levers\n- **Gossip (brief: “is easily distracted by gossip”)** — Share a juicy bit and his interrogation derails into eager questions. It can cool his temper, but it doesn’t meet his price.  \n  “Wait—who said that? Start again, and include every unnecessary detail.”\n- **Useful help (scene: someone keeps stealing his croissants)** — Offer to help catch the thief, and he’ll take the party more seriously.  \n  “You’ll help catch the croissant bandit? At last, a team with both hands and a sense of pastry justice.”\n- **Payment (brief: `characterWants` and `obstacle: ForAPrice`)** — Pay enough for him to afford [what he has his eye on], and he’ll part with his goodwill and give the help he can.  \n  “That’s the exact amount I need. I’m not saying what it’s for; I’m saying the croissants have retained your services.”\n\n## Anti-levers\n- **No payment (brief: `obstacle: ForAPrice`)** — Without the price, he won’t give his goodwill, however charming the party is.  \n  “A promise doesn’t spend. I tried once; the shopkeeper looked at me like I’d offered him a very small poem.”\n- **Ask about his tooth (brief: `willNotDiscuss`)** — He cuts the conversation off and gets more prickly.  \n  “My tooth is a private matter. The croissants are missing. Keep up.”\n- **Dismiss his animal warning (brief: `wrongAbout`)** — Tell him [a common animal] is harmless, and he treats the party as dangerously naive.  \n  “Harmless? That’s how it gets you. I’ve seen the evidence, and the evidence had tiny feet.”\n\n## Afterwards\nIf they help catch the thief and meet his price, Vimble considers them trusted allies—and tells the bakery’s customers he personally trained a crack pastry-investigation unit. If they don’t, he goes back to guarding the tray and counting its empty spaces. If they make an enemy of him, he describes them to everyone as “the suspicious ones with the very exposed eyebrows.”"
+  },
+  "18": {
+    "brief": {
+      "setting": "tiny bakery",
+      "playersWant": null,
+      "difficulty": "SomeWork",
+      "occupation": "baker",
+      "characterWants": "to find out whether a rumour is true",
+      "obstacle": "ForAPrice",
+      "attitude": "furious",
+      "mannerism": "laughs nervously",
+      "weakness": "is easily distracted by gossip",
+      "willNotDiscuss": "their plans for later",
+      "wrongAbout": "thinks ignoring a problem usually makes it go away",
+      "tone": "Comic",
+      "race": "goblin",
+      "nameLetter": "M",
+      "nameSyllables": "3",
+      "familyLetter": "W",
+      "gender": "Male",
+      "age": "Adult",
+      "look": "bald"
+    },
+    "name": {
+      "syllables": [
+        "Muff",
+        "in",
+        "zel"
+      ],
+      "family": "Whiskercrust"
+    },
+    "text": "## Their name\nMuffinzel Whiskercrust\n\n## Read it to the table\n> You burst into a tiny bakery.\n> A bald adult male goblin kneads dough while furiously recounting his croissants, then gives a nervous laugh each time he reaches the same missing number.\n> “Welcome! Mind the croissants—actually, don’t; apparently they already have plans.”\n\n## Who they are\nMuffinzel once spent an entire afternoon sorting flour by the sound each sack made when tapped.\n\n## Where they stand\nHe sizes up the strangers who have burst in as potential help with the croissant theft, and offers them a chance to help catch whoever keeps taking them. Separately, he wants to know whether [the rumour] is true. He’ll warm to the party and give them meaningful help only once they provide reliable information that settles it.\n\n## How they seem, and what is underneath\nHe’s furious, but every burst of anger comes with a nervous laugh, as though he’s trying to laugh the croissants back into existence. Underneath, gossip can pull his attention clean away from the bakery: he badly wants the truth about [the rumour]. He also sincerely believes that if he ignores a problem long enough, it will go away—which is why he keeps trying to ignore the missing croissants for several seconds at a time. He will not discuss his plans for later.\n\n## Levers\n- **(ForAPrice: wants to know whether the rumour is true.)** Bring him reliable evidence that settles [the rumour]. This meets his price; he warms to the party and gives them his help. “At last, a confirmed rumour! I shall treasure it almost as much as a croissant, which is to say: intensely, but with crumbs.”\n- **(Weakness: easily distracted by gossip.)** Share relevant gossip, even if it doesn’t settle the rumour. He’ll gladly pause his work and tell what he knows, but still wants the price met before offering full help. “A whisper? For me? Oh, do go on—I’m kneading, but only with my hands.”\n- **(Scene: someone keeps stealing his croissants.)** Take the theft seriously and offer to help catch the thief. That wins his attention and gets him to explain the problem, but not his full goodwill before his price is paid. “Excellent. We shall catch the croissant fiend! Quietly, though. The croissants are easily startled.”\n\n## Anti-levers\n- **(WrongAbout: thinks ignoring a problem makes it go away; Scene: the croissant theft.)** Tell him to ignore the theft. He’ll take this as a challenge to demonstrate his method, and trust the party less. “Fine! I shall ignore it so thoroughly that the thief will feel terribly unwelcome.”\n- **(ForAPrice: wants to know whether the rumour is true.)** Offer an unsupported guess as though it were proof. He won’t accept it as payment and will retreat behind a wall of suspicious questions. “That is not confirmation; that is a rumour wearing a little hat and pretending to be evidence.”\n- **(WillNotDiscuss: plans for later.)** Press him about what he has planned. He shuts the subject down and becomes less cooperative. “My plans for later are private—and, more importantly, later.”\n\n## Afterwards\n- **Won over:** If the party settles [the rumour], he helps them with the croissant problem, then tells everyone they’re “excellent investigators” who “understand the value of a properly sourced whisper.”\n- **Left as they were:** If they leave without paying his price, he goes back to the dough, laughing nervously and insisting the theft is “probably resolving itself.”\n- **Made an enemy:** If they lie about the rumour or keep prying into his plans, he remembers the slight—and later tells the bakery regulars that the party tried to sell him “a rumour in a hat.”"
+  },
+  "19": {
+    "brief": {
+      "setting": "in a small town",
+      "playersWant": "health potions",
+      "difficulty": "Wall",
+      "occupation": "merchant",
+      "characterWants": "to get out of an unpleasant responsibility",
+      "obstacle": "ForAPrice",
+      "attitude": "easily offended",
+      "mannerism": "invades personal space",
+      "weakness": "feels obliged to repay small kindnesses",
+      "willNotDiscuss": "their age",
+      "wrongAbout": "thinks ignoring a problem usually makes it go away",
+      "tone": "Comic",
+      "race": "dwarf",
+      "nameLetter": "B",
+      "nameSyllables": "1",
+      "familyLetter": "B",
+      "gender": "Female",
+      "age": "Adult",
+      "look": "bad posture"
+    },
+    "name": {
+      "syllables": [
+        "Brun"
+      ],
+      "family": "Bitterbarrel"
+    },
+    "text": "## Their name\nBrun Bitterbarrel\n\n## Read it to the table\n> You find her at her shop in a small town.\n> She is a dwarf woman with a pronounced stoop.\n> She lines up health potions, leaning so far toward you that she seems to be inspecting your buttons for flaws.\n> “Welcome! Our prices are so high, even the bottles need a health potion after they see the bill.”\n\n## Who they are\nBrun once spent an entire afternoon arguing with a sign that said “BARGAIN,” convinced it was calling her cheap.\n\n## Where they stand\nShe knows you want health potions. She’ll part with them for an absurd amount of gold—enough to hire someone to take over her unpleasant duty—or, if you’d rather not pay in gold, you can take the duty off her hands yourselves: deliver a formal apology to the town’s ceremonial goose, including three bows and the phrase “your honkship.”\n\n## How they seem, and what is underneath\nBrun takes every slight personally, including the idea that her prices might be unreasonable. She leans into people’s personal space as if proximity will help them see her point. Underneath, she desperately wants to be free of that goose apology duty, and is certain that if she ignores it long enough, the goose will forget.\n\n## Levers\n- **The scene’s funny request / her price:** Agree to deliver the apology and take over the duty. She reluctantly hands over the potions. “Three bows, ‘your honkship,’ and don’t improvise. The goose has a very specific idea of sincerity.”\n- **Her weakness:** Do her a small kindness, like picking up a dropped bottle, and she feels obliged to repay you. Once you’ve met her price, she adds a little extra. “I can’t let you leave with only the number of potions you paid for. That would make me a monster.”\n- **The scene’s gold price:** Offer enough gold for her to hire a replacement for the duty. “Fine. I’ll pay someone else to bow to the goose. But I expect them to do it with dignity—and at a competitive rate.”\n\n## Anti-levers\n- **Her easily offended attitude:** Call her prices outrageous. “Outrageous? I’ll have you know they’re merely astonishing.”\n- **Her look, and her easily offended attitude:** Mock her stoop. She straightens as much as she can, then leans in even closer. “This is a deliberate angle. It’s called commerce.”\n- **Her wrong belief:** Tell her to ignore the goose and hope the duty goes away. She nods, then doubles down on avoiding it herself. “Exactly. If nobody mentions it, it’s practically resolved. You can take the potions when the goose stops asking.”\n\n## Afterwards\n- **Got it:** If you pay the gold or take over the apology duty, she sells you the potions—and tells the town you were “surprisingly fluent in goose etiquette.”\n- **Didn’t:** She keeps the potions and practices ignoring the goose-related paperwork by placing it face down.\n- **Made an enemy:** If you insult her prices or posture, she tells everyone you’re “the sort of people who can’t recognize a bargain unless it has a goose on it.”"
   }
 }

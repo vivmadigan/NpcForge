@@ -20,6 +20,9 @@ const savesFile = join(tmpdir(), `npcforge-playwright-saves-${randomUUID()}.json
 
 export default defineConfig({
   testDir: 'tests',
+  // GitHub sets CI. A `test.only` left in a spec runs that test alone, so the pull request's check would
+  // go green with every other test not run. While working, it stays allowed.
+  forbidOnly: !!process.env.CI,
   webServer: [
     {
       name: 'API',
