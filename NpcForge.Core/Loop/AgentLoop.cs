@@ -8,7 +8,7 @@ namespace NpcForge
     // The loop in docs/architecture.md, in Microsoft.Extensions.AI types. This is the whole app:
     // everything later is either a tool source it is given or text it is given. It knows
     // neither which vendor is behind the model nor where the tools come from.
-    public sealed class AgentLoop(IChatClient model, IToolSource tools, ChatOptions options, int maxTurns = 8)
+    public sealed class AgentLoop(IChatClient model, IToolSource tools, ChatOptions options, IRunReport report, int maxTurns = 8)
     {
         // history is the state. The model keeps nothing between calls, so every request resends
         // the whole list. The caller builds it and owns it; this method only ever appends.
@@ -33,15 +33,15 @@ namespace NpcForge
                     .OfType<FunctionCallContent>()
                     .ToList();
 
-                // One line per turn, on stderr beside [app] and [tool] so a plain run reads
+                // One line per turn, in the report beside [app] and [tool] so a plain run reads
                 // as one trace. history.Count is the number to watch: it only ever grows.
-                Console.Error.WriteLine($"[loop] turn {turn + 1}: {calls.Count} tool call(s), history {history.Count}, "
+                report.Trace($"[loop] turn {turn + 1}: {calls.Count} tool call(s), history {history.Count}, "
                     + $"{response.Usage?.InputTokenCount} in / {response.Usage?.OutputTokenCount} out");
 
                 // The provider's own counters. CachedInputTokenCount arrives here rather than as
                 // a property, because UsageDetails only names the counts every vendor shares.
                 foreach (var extra in response.Usage?.AdditionalCounts ?? [])
-                    Console.Error.WriteLine($"[loop]   {extra.Key} = {extra.Value}");
+                    report.Trace($"[loop]   {extra.Key} = {extra.Value}");
 
 
                 if (calls.Count == 0)

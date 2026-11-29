@@ -28,7 +28,7 @@ public class SpendingCapTests
     public async Task Stops_an_agent_loop_before_its_turn_cap()
     {
         var model = new CountingChatClient(tokensPerCall: 1_000, callsTool: true);
-        var loop = new AgentLoop(new SpendingCap(model, maxTokens: 2_000), new FakeToolSource(), new ChatOptions(), maxTurns: 8);
+        var loop = new AgentLoop(new SpendingCap(model, maxTokens: 2_000), new FakeToolSource(), new ChatOptions(), new ListReport(), maxTurns: 8);
 
         await Assert.ThrowsAsync<SpendingCapReachedException>(
             () => loop.RunAsync([new(ChatRole.User, "hi")], CancellationToken.None));

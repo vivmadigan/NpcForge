@@ -2,8 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;                // ConfigureTestServices
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using NpcForge.Api;
 
 namespace NpcForge.Tests;
@@ -139,9 +139,9 @@ public class ForgeApiTests : IDisposable
         Assert.Equal(StandInChatClient.Sheet, Text(opened, "sheet"));
     }
 
-    // ADR-019, decision 10: one seed and one scene, through the core as Program.cs calls it and through the
-    // API, and every request each side sends a model is the same, in order. A difference here is the
-    // website sending a model something the console would not.
+    // ADR-019, decision 10: one seed and one scene, through a CharacterRun used as Program.cs uses it and
+    // through the API, and every request each side sends a model is the same, in order. A difference here
+    // is the website sending a model something the console would not.
     [Fact]
     public async Task The_API_sends_a_model_the_requests_the_console_sends_for_the_same_seed_and_scene()
     {
@@ -149,17 +149,14 @@ public class ForgeApiTests : IDisposable
         // page sends, and a request that went untrimmed would differ.
         var typed = "  " + Scene + "  ";
 
-        // Through the core, as Program.cs wires it: the recorder where RecordingChatClient sits, the cap
-        // outside it, one options object for the interview and every roll, one Dice.
+        // The console's way: the whole interview, then two rolls on the one run, over the recorder where
+        // RecordingChatClient sits.
         var coreLog = new RequestLog(new StandInChatClient());
-        IChatClient client = new SpendingCap(coreLog, SpendingCap.TokensPerSession);
-        var options = ModelOptions.New(Model);
-        var dice = new Dice(Seed);
+        var run = new CharacterRun(coreLog, "stand-in", Model, Seed, new ListReport());
         var gm = new StringReader(typed + "\n" + string.Concat(Asked.Select(field => TypedFor(field.Name) + "\n")) + "yes\n");
-        var told = await SceneInterview.RunAsync(client, options, Dice.Fields, gm, TextWriter.Null, CancellationToken.None);
-        var ask = new Ask(told!.RollArguments, told.Scene, "stand-in");
-        await CharacterRun.RollAndWriteAsync(client, options, dice, ask, CancellationToken.None);
-        await CharacterRun.RollAndWriteAsync(client, options, dice, ask, CancellationToken.None);
+        var told = Assert.IsType<Interviewed.Told>(await run.InterviewAsync(gm, TextWriter.Null, CancellationToken.None));
+        await run.RollAndWriteAsync(told.Ask, CancellationToken.None);
+        await run.RollAndWriteAsync(told.Ask, CancellationToken.None);
 
         // Through the API, with the same seed: the start, the answers and two rolls.
         var apiLog = new RequestLog(new StandInChatClient());
@@ -179,6 +176,48 @@ public class ForgeApiTests : IDisposable
         for (var at = 0; at < coreLog.Requests.Count; at++)
             Assert.True(coreLog.Requests[at] == apiLog.Requests[at],
                 $"Model call {at + 1} differs.\nconsole: {coreLog.Requests[at]}\nAPI: {apiLog.Requests[at]}");
+    }
+
+    // ADR-021, decision 8: the API's trace goes to its log, each line under the id of the interview that wrote
+    // it, so two interviews running at once can be told apart. The scenes differ in length and the writer
+    // traces that length, so a line is known to belong to an interview by what it says, not by its id alone.
+    [Fact]
+    public async Task Two_interviews_log_each_their_own_trace_lines_under_their_own_id()
+    {
+        var log = new CapturedLog();
+        using var api = new ForgeHost(NewSavesPath(), builder =>
+        {
+            builder.UseSetting(ForgeSettings.Seed, Seed.ToString());
+            builder.ConfigureTestServices(services => services.AddSingleton<ILoggerProvider>(log));
+        });
+        var client = api.CreateClient();
+        var longer = Scene + " She smiles.";
+        var first = Text(await AnswerEverything(client, await Start(client)), "interview")!;
+        var second = Text(await AnswerEverything(client, await Start(client, longer)), "interview")!;
+
+        await Task.WhenAll(Roll(client, first), Roll(client, second));
+
+        var entries = log.Entries.Where(entry => entry.Category == typeof(Forge).FullName).ToList();
+        Assert.NotEmpty(entries);
+        Assert.All(entries, entry => Assert.Equal(LogLevel.Information, entry.Level));
+        var logged = entries.Select(entry => entry.Message).ToList();
+        Assert.All(logged, message => Assert.True(
+            message.StartsWith(first + " ") || message.StartsWith(second + " "), $"A trace line with no interview's id: {message}"));
+
+        List<string> LinesOf(string id) => [.. logged.Where(message => message.StartsWith(id + " ")).Select(message => message[(id.Length + 1)..])];
+        var firstLines = LinesOf(first);
+        var secondLines = LinesOf(second);
+        Assert.Contains($"[app] scene sent ({Scene.Length} chars)", firstLines);
+        Assert.DoesNotContain($"[app] scene sent ({longer.Length} chars)", firstLines);
+        Assert.Contains($"[app] scene sent ({longer.Length} chars)", secondLines);
+        Assert.DoesNotContain($"[app] scene sent ({Scene.Length} chars)", secondLines);
+        // What was traced while the scene was read, before any roll, carries the id too: the id is made
+        // before the run.
+        foreach (var lines in new[] { firstLines, secondLines })
+        {
+            Assert.Single(lines, $"[app] dice: seed {Seed}");
+            Assert.Single(lines, line => line.StartsWith("[interview] "));
+        }
     }
 
     // ADR-019, decision 3: a draft is saved once, by construction. Two saves at once, as a double click

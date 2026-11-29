@@ -7,7 +7,7 @@ namespace NpcForge;
 // interview (ADR-007), give_name for the namer (ADR-009) and lookup_archetype for the writer
 // (CharacterRun.WriterTools). The model is offered this and nothing else. The roll, the save, the load
 // and the list are plain methods, never a tool, so no model can reach them (AGENTS.md, ADR-014).
-public sealed class ConsoleTool(AIFunction function) : IToolSource
+public sealed class ConsoleTool(AIFunction function, IRunReport report) : IToolSource
 {
     public Task<IReadOnlyList<AITool>> ListAsync(CancellationToken ct)
         => Task.FromResult<IReadOnlyList<AITool>>([function]);
@@ -18,7 +18,7 @@ public sealed class ConsoleTool(AIFunction function) : IToolSource
     {
         try
         {
-            Console.Error.WriteLine($"[tool] {call.Name} {JsonSerializer.Serialize(call.Arguments)}");
+            report.Trace($"[tool] {call.Name} {JsonSerializer.Serialize(call.Arguments)}");
 
             // Only the name it was offered. Any other name, roll_character among them, fails here.
             if (call.Name != function.Name)
@@ -28,7 +28,7 @@ public sealed class ConsoleTool(AIFunction function) : IToolSource
             var text = result is JsonElement element && element.ValueKind == JsonValueKind.String
                 ? element.GetString()!
                 : result?.ToString() ?? "";
-            Console.Error.WriteLine($"[tool]   {text}");
+            report.Trace($"[tool]   {text}");
             return text;
         }
         catch (Exception ex)

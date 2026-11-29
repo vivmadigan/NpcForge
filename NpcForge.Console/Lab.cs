@@ -109,6 +109,12 @@ public static class Lab
     // One character to write: a variant and which take of it.
     private sealed record Planned(LabVariant Variant, int Take, string BriefJson, string SystemText, string SkillLine);
 
+    // The report of a blind lab's window: the core's trace lines are dropped, so none can give the key away.
+    private sealed class DropsEveryLine : IRunReport
+    {
+        public void Trace(string line) { }
+    }
+
     // --score: reads a finished blind lab, asks for a guess per letter, and writes scored.md. It
     // needs no model, no key and no dice, so Program.cs runs it before any of them exist. The
     // dialogue goes to `dialogue` (stderr) and the result to `result` (stdout), like a run.
@@ -162,7 +168,8 @@ public static class Lab
     // Returns where the sheet is, with Folder null when the lab stopped before any sheet was written.
     // Whatever the lab throws, a folder it made itself and left empty is removed again.
     public static async Task<LabOutcome> RunAsync(
-        IChatClient client, ChatOptions options, Dice dice, RunOptions run, TextReader input, CancellationToken ct)
+        IChatClient client, ChatOptions options, Dice dice, RunOptions run, TextReader input, IRunReport report,
+        CancellationToken ct)
     {
         var plan = run.Lab ?? throw new ArgumentException("Lab.RunAsync needs a --lab run.");
         var blind = run.Mode == "blind";
@@ -192,7 +199,7 @@ public static class Lab
         LabOutcome outcome;
         try
         {
-            outcome = await RunInFolderAsync(client, options, dice, run, input, plan, blind, variants, folder, ct);
+            outcome = await RunInFolderAsync(client, options, dice, run, input, report, plan, blind, variants, folder, ct);
         }
         catch
         {
@@ -215,7 +222,7 @@ public static class Lab
     }
 
     private static async Task<LabOutcome> RunInFolderAsync(
-        IChatClient client, ChatOptions options, Dice dice, RunOptions run, TextReader input,
+        IChatClient client, ChatOptions options, Dice dice, RunOptions run, TextReader input, IRunReport report,
         LabPlan plan, bool blind, IReadOnlyList<LabVariant> variants, string folder, CancellationToken ct)
     {
         var probe = Path.Combine(folder, $".npcforge-probe-{Guid.NewGuid():N}");
@@ -295,68 +302,60 @@ public static class Lab
         // blind sheet that showed it would name every character's tone, and the labels already do.
         var shownBrief = plan.Axis == "tone" ? BriefJson.Without(briefJson, "tone") : briefJson;
 
-        // While the variants run, the trace goes nowhere in blind mode: a [skill] line names a
-        // path, a [loop] line counts tokens, and either one is the key. Restored in a finally so a
-        // crash does not leave the console silent.
-        var shown = Console.Error;
-        if (blind)
-            Console.SetError(TextWriter.Null);
+        // While the variants run, the core's trace goes nowhere in blind mode: a [skill] line names a
+        // path, a [loop] line counts tokens, and either one is the key. A report that drops every line
+        // does it, and the lab's own lines are not the core's, so they are outside it.
+        var window = blind ? new DropsEveryLine() : report;
         NoNameException? noName = null;
         NamedCharacter? name = null;
+
+        // One name for the whole lab (ADR-009): the namer runs once, on the base brief, and every
+        // variant is written with that name, so a sheet shows one character. Inside the window,
+        // because its trace is a trace like any other.
         try
         {
-            // One name for the whole lab (ADR-009): the namer runs once, on the base brief, and every
-            // variant is written with that name, so a sheet shows one character. Inside the window,
-            // because its trace is a trace like any other.
+            name = await Namer.RunAsync(client, options, new WriterInput(briefJson, null, WriterInput.DefaultSkillDir), window, ct);
+        }
+        catch (SpendingCapReachedException)
+        {
+            capReached = true;
+        }
+        catch (NoNameException ex)
+        {
+            noName = ex;
+        }
+
+        var tools = CharacterRun.WriterTools(window);
+        foreach (var item in name is null ? [] : order)
+        {
+            // A copy per variant, so a temperature never leaks into the next.
+            var variantOptions = options.Clone();
+            if (item.Variant.Temperature is { } temperature)
+                variantOptions.Temperature = temperature;
+
+            var writer = new WriterInput(item.BriefJson, null, item.Variant.SkillDir ?? WriterInput.DefaultSkillDir, name);
             try
             {
-                name = await Namer.RunAsync(client, options, new WriterInput(briefJson, null, WriterInput.DefaultSkillDir), ct);
+                var text = (await ChatAgent.WriteAsync(client, variantOptions, tools, writer, window, ct)).Text;
+                entries.Add(new LabEntry(item.Variant.Label, item.Take, item.SkillLine, text, null));
             }
             catch (SpendingCapReachedException)
             {
+                // Every later call would be refused before it was sent.
                 capReached = true;
+                break;
             }
-            catch (NoNameException ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                noName = ex;
+                // A temperature 400, say: kept with its reason, and the lab goes on.
+                entries.Add(new LabEntry(item.Variant.Label, item.Take, item.SkillLine, null, ex.Message));
             }
-
-            foreach (var item in name is null ? [] : order)
-            {
-                // A copy per variant, so a temperature never leaks into the next.
-                var variantOptions = options.Clone();
-                if (item.Variant.Temperature is { } temperature)
-                    variantOptions.Temperature = temperature;
-
-                var writer = new WriterInput(item.BriefJson, null, item.Variant.SkillDir ?? WriterInput.DefaultSkillDir, name);
-                try
-                {
-                    var text = (await ChatAgent.WriteAsync(client, variantOptions, CharacterRun.WriterTools, writer, ct)).Text;
-                    entries.Add(new LabEntry(item.Variant.Label, item.Take, item.SkillLine, text, null));
-                }
-                catch (SpendingCapReachedException)
-                {
-                    // Every later call would be refused before it was sent.
-                    capReached = true;
-                    break;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    // A temperature 400, say: kept with its reason, and the lab goes on.
-                    entries.Add(new LabEntry(item.Variant.Label, item.Take, item.SkillLine, null, ex.Message));
-                }
-            }
-        }
-        finally
-        {
-            if (blind)
-                Console.SetError(shown);
         }
 
         // The window hid the namer's own line, and the name is kept nowhere else: every variant is
         // written with it, so printing it says nothing about which writer made which letter.
         if (blind && name is not null)
-            Console.Error.WriteLine(Namer.TraceLine(name, NameDice.From(briefJson)));
+            report.Trace(Namer.TraceLine(name, NameDice.From(briefJson)));
 
         // No name followed the dice, so no variant was written: there is no sheet to keep.
         if (noName is not null)

@@ -22,7 +22,7 @@ public class WriterMessageTests
         var model = new KeepsWhatItIsSent();
 
         await ChatAgent.WriteAsync(model, new ChatOptions(), new FakeToolSource(),
-            new WriterInput(Brief, ControlScene, WriterInput.DefaultSkillDir, Kessa), CancellationToken.None);
+            new WriterInput(Brief, ControlScene, WriterInput.DefaultSkillDir, Kessa), new ListReport(), CancellationToken.None);
 
         // One message of facts after the skill, as before: the scene joins it, not a message of its own.
         var sent = model.Messages;
@@ -42,7 +42,7 @@ public class WriterMessageTests
         var model = new KeepsWhatItIsSent();
 
         await ChatAgent.WriteAsync(model, new ChatOptions(), new FakeToolSource(),
-            new WriterInput(Brief, Scene: null, WriterInput.DefaultSkillDir, Kessa), CancellationToken.None);
+            new WriterInput(Brief, Scene: null, WriterInput.DefaultSkillDir, Kessa), new ListReport(), CancellationToken.None);
 
         Assert.Equal(
             $"Write this character. The brief is settled; do not change it.\n\nTheir name is Kessa Vale.\n\n{Brief}",
@@ -60,7 +60,7 @@ public class WriterMessageTests
         var model = new NamerStandIn(new NamerStandIn.Turn((["To", "bin"], "Vale")), new NamerStandIn.Turn((["Kes", "sa"], "Vale")));
 
         var written = await ChatAgent.WriteAsync(model, new ChatOptions(), new FakeToolSource(),
-            new WriterInput(BriefWithDice, Scene: null, WriterInput.DefaultSkillDir), CancellationToken.None);
+            new WriterInput(BriefWithDice, Scene: null, WriterInput.DefaultSkillDir), new ListReport(), CancellationToken.None);
 
         Assert.Equal("Kessa Vale", written.Name.Full);
         Assert.Equal("A character.", written.Text);
@@ -79,7 +79,7 @@ public class WriterMessageTests
         var model = new NamerStandIn();
 
         var written = await ChatAgent.WriteAsync(model, new ChatOptions(), new FakeToolSource(),
-            new WriterInput(BriefWithDice, Scene: null, WriterInput.DefaultSkillDir, Kessa), CancellationToken.None);
+            new WriterInput(BriefWithDice, Scene: null, WriterInput.DefaultSkillDir, Kessa), new ListReport(), CancellationToken.None);
 
         Assert.Empty(model.NamerCalls);
         Assert.Same(Kessa, written.Name);
@@ -93,7 +93,7 @@ public class WriterMessageTests
         var model = NamerStandIn.Always(new NamerStandIn.Turn((["To", "bin"], "Vale")));
 
         var error = await Assert.ThrowsAsync<NoNameException>(() => ChatAgent.WriteAsync(model, new ChatOptions(), new FakeToolSource(),
-            new WriterInput(BriefWithDice, Scene: null, WriterInput.DefaultSkillDir), CancellationToken.None));
+            new WriterInput(BriefWithDice, Scene: null, WriterInput.DefaultSkillDir), new ListReport(), CancellationToken.None));
 
         Assert.Equal("no name followed the dice (K, 2, V)", error.Message);
         Assert.Equal(4, model.NamerCalls.Count);
@@ -115,7 +115,7 @@ public class WriterMessageTests
             var model = new KeepsWhatItIsSent();
 
             await ChatAgent.WriteAsync(model, new ChatOptions(), new FakeToolSource(),
-                new WriterInput(Brief, Scene: null, dir, Kessa), CancellationToken.None);
+                new WriterInput(Brief, Scene: null, dir, Kessa), new ListReport(), CancellationToken.None);
 
             Assert.Equal((edited.TrimEnd() + "\n\nCOPIED COMIC TONE\n").ReplaceLineEndings("\n"), model.Messages[0].Text);
         }
@@ -167,7 +167,7 @@ public class WriterMessageTests
         var brief = Brief.Replace("\"tone\":\"Comic\"", $"\"tone\":\"{tone}\"");
 
         await ChatAgent.WriteAsync(model, new ChatOptions(), new FakeToolSource(),
-            new WriterInput(brief, Scene: null, WriterInput.DefaultSkillDir, Kessa), CancellationToken.None);
+            new WriterInput(brief, Scene: null, WriterInput.DefaultSkillDir, Kessa), new ListReport(), CancellationToken.None);
 
         var system = model.Messages[0].Text;
         var skill = File.ReadAllText(Path.Combine(WriterInput.DefaultSkillDir, "SKILL.md")).ReplaceLineEndings("\n");

@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Text;
-using System.Text.Json;
 
 namespace NpcForge
 {
@@ -37,9 +36,6 @@ namespace NpcForge
         {
             try
             {
-                // A trace, on stderr so it never mixes with the answer, as ConsoleTool writes its own.
-                Console.Error.WriteLine($"[tool] {call.Name} {JsonSerializer.Serialize(call.Arguments)}");
-
                 var result = await _lookup.InvokeAsync(new AIFunctionArguments(call.Arguments), ct);   // step 3's line
                 return result?.ToString() ?? "";              // the JsonElement, unwrapped to text
             }

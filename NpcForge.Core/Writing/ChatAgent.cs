@@ -14,14 +14,14 @@ public static class ChatAgent
     // or null for a run with answer flags. With no name on the input the namer runs first, and its
     // NoNameException stops the run here, before the writer is paid for.
     public static async Task<Written> WriteAsync(
-        IChatClient client, ChatOptions options, IToolSource tools, WriterInput input, CancellationToken ct)
+        IChatClient client, ChatOptions options, IToolSource tools, WriterInput input, IRunReport report, CancellationToken ct)
     {
-        var name = input.Name ?? await Namer.RunAsync(client, options, input, ct);
+        var name = input.Name ?? await Namer.RunAsync(client, options, input, report, ct);
 
-        var loop = new AgentLoop(client, tools, options);
+        var loop = new AgentLoop(client, tools, options, report);
 
         var system = SystemMessage(input.SkillDir, input.BriefJson);
-        Console.Error.WriteLine(system.Trace);
+        report.Trace(system.Trace);
 
         // The caller owns the history. Guidance at index 0, facts at index 1, and neither is
         // ever repeated. AgentLoop only appends, so the system message stays where it is put.

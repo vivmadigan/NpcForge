@@ -18,12 +18,12 @@ public static class Namer
     // Returns the first name give_name accepted. Throws NoNameException when none was, so the caller
     // stops before the writer is paid for.
     public static async Task<NamedCharacter> RunAsync(
-        IChatClient client, ChatOptions options, WriterInput input, CancellationToken ct)
+        IChatClient client, ChatOptions options, WriterInput input, IRunReport report, CancellationToken ct)
     {
         var dice = NameDice.From(input.BriefJson);
 
         var system = SystemMessage();
-        Console.Error.WriteLine(system.Trace);
+        report.Trace(system.Trace);
 
         // Guidance at index 0, facts at index 1, as the writer's. AgentLoop only appends.
         var history = new List<ChatMessage>
@@ -35,7 +35,7 @@ public static class Namer
         var giveName = new GiveName(dice);
         try
         {
-            await new AgentLoop(client, giveName.Tool(), options, MaxTurns).RunAsync(history, ct);
+            await new AgentLoop(client, giveName.Tool(report), options, report, MaxTurns).RunAsync(history, ct);
         }
         catch (TurnCapReachedException)
         {
@@ -45,7 +45,7 @@ public static class Namer
         // Nothing the model says is read: the name is the arguments of the call code accepted
         // (AGENTS.md, never parse the model's prose).
         var name = giveName.Accepted ?? throw new NoNameException(dice);
-        Console.Error.WriteLine(TraceLine(name, dice));
+        report.Trace(TraceLine(name, dice));
         return name;
     }
 
@@ -94,7 +94,7 @@ public static class Namer
     {
         public NamedCharacter? Accepted { get; private set; }
 
-        public ConsoleTool Tool() => new(AIFunctionFactory.Create((Func<string[], string, string>)Give, name: "give_name"));
+        public ConsoleTool Tool(IRunReport report) => new(AIFunctionFactory.Create((Func<string[], string, string>)Give, name: "give_name"), report);
 
         [Description("Give the character's name: the first name split into its syllables, and the family name.")]
         private string Give(

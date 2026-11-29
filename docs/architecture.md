@@ -28,8 +28,9 @@ them from `NpcForge.Adapters`, which references the core and the vendor packages
 end (ADR-019, `AdaptersReferenceTests`). An adapter only one front end uses stays in that front end.
 Inside the core, folders follow the domain: `Brief`, `Interview`, `Writing`, `Loop`, `Saves`.
 `CoreReferenceTests` and the core's `BannedSymbols.txt` hold the core's edge: it references only .NET
-and Microsoft.Extensions.AI.Abstractions, writes only traces to the console, and reads no file but the
-bundled skills, through `SkillFiles`. `NpcForge.Web` reaches the core only through `NpcForge.Api`.
+and Microsoft.Extensions.AI.Abstractions, never touches the console (its trace goes to the `IRunReport`
+it is given), and reads no file but the bundled skills, through `SkillFiles`. `NpcForge.Web` reaches the
+core only through `NpcForge.Api`.
 Until epic 5 the dice and the saves lived in an MCP server the console started; ADR-016 records the
 switch.
 
@@ -39,7 +40,8 @@ switch.
 you ──► Program.cs
           │ 1. the saves: a FileCharacterStore on characters.json, or the file the run names;
           │    --list and --load stop here, with no client and no dice
-          │ 2. the model client, the options and the run's one Dice
+          │ 2. the model client, then the run (CharacterRun): its spending cap, its options and its
+          │    one Dice
           │ 2a. interview, only with no answer flag: read the scene, a model
           │     records the GM's words with record_answer, show them, wait for "yes"
           │ 3. roll: dice.Roll(arguments), in-process ──────► core: tables and dice
@@ -60,17 +62,21 @@ you ──► Program.cs
 ```
 
 Steps 3 to 5 are one call, `CharacterRun.RollAndWriteAsync`, and `CharacterRun.SaveAsync` is the save
-(ADR-013). The answers and the scene are one `Ask`, built once, so a roll again rolls only what was
-rolled. Every roll uses the run's one `Dice`, so under `--seed` the next roll takes the next dice and a
-run with roll agains gives the same characters every time. `KeepQuestion` reads `save`, `again` or
+(ADR-013). A `CharacterRun` is one interview's run (ADR-021): it holds the model inside its own
+`SpendingCap`, the options, the `Dice` and the report, and each step ends in a closed outcome
+(`Read`, `Interviewed`, `Rolled`, in `RunOutcomes.cs`) in place of an exception, so a front end handles
+every ending. A fault, such as a dropped connection, is still an exception. The answers and the scene
+are one `Ask`, built once, so a roll again rolls only what was rolled. Every roll uses the run's one
+`Dice`, so under `--seed` the next roll takes the next dice and a run with roll agains gives the same
+characters every time. `KeepQuestion` reads `save`, `again` or
 `leave`, trimmed and in any case, and asks again for anything else; only the character on the screen
 when the GM types `save` is saved.
 
 An interview's yes hands back the scene as the GM typed it, and the writer is sent it word for word
 between `<scene>` tags, then the name, then the brief, which stays last (ADR-008,
 `ChatAgent.FirstMessage`). Code never reads the scene, and it is not saved. The order at start-up is
-config, flags, the saves, `--list` or `--load`, the model client, then the dice, so `--list` and
-`--load` need no key and print no dice line.
+config, flags, the saves, `--list` or `--load`, the model client, then the run, which makes the dice
+and prints the dice line, so `--list` and `--load` need no key and print no dice line.
 
 The website runs the same core calls in the same order, one request per step ("The website").
 
@@ -127,11 +133,11 @@ API's own, so a rename in the core cannot rename a field the page reads, and `Ap
 holds `briefFields` in `src/api.ts` equal to `Dice.Fields`.
 
 `Forge` is one singleton holding every interview and kept draft in memory; nothing expires, so a
-restart turns the page's ids into 404s. An interview holds its `SceneDraft`, one `Dice`, one
-`SpendingCap` and a gate that lets one request at a time work on it, because the dice and the cap are
-not safe across threads. Its options come from `ModelOptions.New`, as the console's do. It runs
-`SceneInterview.ReadAsync` and `CharacterRun.RollAndWriteAsync` as the console does, and
-`ForgeApiTests` holds every request it sends a model equal to the console's for one seed. A kept draft holds the task of its first save, so a
+restart turns the page's ids into 404s. An interview holds its `CharacterRun`, its `SceneDraft` and a
+gate that lets one request at a time work on it, because the run is no safer across threads than its
+dice and its cap. It runs `CharacterRun.ReadAsync` and `RollAndWriteAsync` where the console runs
+`InterviewAsync` and `RollAndWriteAsync`, and `ForgeApiTests` holds every request it sends a model
+equal to the console's for one seed. A kept draft holds the task of its first save, so a
 double click saves once; a save that faulted is forgotten, so a retry can try again.
 
 Its settings are in `ForgeSettings` and `SavesPath`, and AGENTS.md "Build and run" says how a free
@@ -191,16 +197,17 @@ is judged on a sheet and not from memory (ADR-009). One axis per lab: `skill=<di
 rolls once and names once, then writes every variant and take with that name through
 `ChatAgent.WriteAsync`, the call a normal run makes. A tone variant is rolled again with every field
 handed back in and only `tone` replaced (`BriefJson.WithField`), so the dice stay the only author of
-briefs. Before any model call it prints an estimate against the session cap and waits for `yes`. Blind
-mode shuffles from the seed and sends `Console.Error` to a null writer while it runs, so no trace gives
-the key away; that is why `LabRunTests` runs alone. `--score <dir>` marks the guesses with no model,
+briefs. Before any model call it prints an estimate against the session cap and waits for `yes`. It
+keeps its own spending cap, options and dice in `Program.cs`, because only the console uses it. Blind
+mode shuffles from the seed and gives the namer and the writer a report that drops every line while they
+run, so no trace gives the key away. `--score <dir>` marks the guesses with no model,
 no dice and no key. `Lab.cs` owns the run and `LabSheet.cs` the sheets, which are pure.
 
 ## What the model can reach
 
 The writer is offered one tool, `lookup_archetype`, which says how a kind of person usually behaves:
-`CharacterRun.WriterTools`, a `ConsoleTool` over `Archetypes.Lookup`. The lab writes through the same
-list. The namer is offered `give_name` and the interviewer `record_answer`, each a `ConsoleTool` of its
+`CharacterRun.WriterTools(report)`, a `ConsoleTool` over `Archetypes.Lookup`. The lab writes through the
+same list. The namer is offered `give_name` and the interviewer `record_answer`, each a `ConsoleTool` of its
 own. A `ConsoleTool` answers only the name it was offered, and every failure comes back as text starting
 `Tool failed:`, so the model can read it and carry on. After a malformed `lookup_archetype` call that
 text is the binder's own reason (ADR-016).
@@ -306,8 +313,9 @@ The interview holds no dice and no store, so it cannot roll, save or load.
 
 ## Spending
 
-`SpendingCap` wraps the model client outermost, once per session (in the API, once per interview), so
-the interview and the writer draw on one allowance of `TokensPerSession`. It adds each response's
+`CharacterRun` wraps the model client in a `SpendingCap`, outermost, once per run (a console session
+is one run, and in the API so is an interview), so the interview and the writer draw on one allowance
+of `TokensPerSession`. The cap adds each response's
 `Usage` and refuses the next call once the total reaches the cap, before the model is asked; one call
 may overshoot. It refuses streaming, which it could not count. Below the cap it passes every call
 through, so the replay sees nothing new. Every roll again draws on the same allowance, and the
@@ -334,9 +342,10 @@ names the guidance it was given, for example
 
 ## Traces
 
-Stdout is the answer. Everything else goes to stderr with a prefix, so one console reads as one
-trace. On the website the same lines go to the API's log, where interviews interleave until epic 6
-moves them (ADR-014).
+Stdout is the answer. The core hands each trace line to the `IRunReport` its run was given and never
+writes to the console (ADR-021). The console's report (`ConsoleReport`) writes each line to stderr with
+its prefix, so one console reads as one trace. The API's (`ApiReport`) logs each line at Information
+under the id of the interview that wrote it, so interviews running at once can be told apart.
 
 | Prefix | From | Says |
 | --- | --- | --- |
@@ -426,7 +435,8 @@ One real run is recorded once, and the whole app replays against it for free (AD
   loads no user secret, and the forge's tests put the stand-in under the API (`ForgeHost`).
 - **A test that asserts on `Tool failed:`** must give arguments that would otherwise succeed, or it
   passes for the wrong reason (lesson 004).
-- **`LabRunTests` runs alone**, because the lab swaps the process-wide `Console.Error`.
+- **`LabRunTests` runs alone**, because it swaps the process-wide `Console.Error` to read the lab's own
+  lines.
 
 The pages have their own free suite, `npm --prefix NpcForge.Web test`: two `tsc --noEmit` checks,
 `tests/checkSpecImports.mjs`, then Playwright at phone and desktop width (`playwright.config.ts`).

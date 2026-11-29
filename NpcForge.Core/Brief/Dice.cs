@@ -17,6 +17,10 @@ public sealed class Dice(int? seed)
     private static readonly MethodInfo TypedRoll =
         typeof(Dice).GetMethods().Single(method => method.Name == nameof(Roll) && method.GetParameters().Length > 1);
 
+    // The line a run opens with, saying which seed cast its dice or that none did. CharacterRun prints it
+    // for a run and the lab for its own, so the two cannot word it differently.
+    public static string TraceLine(int? seed) => seed is null ? "[app] dice: random" : $"[app] dice: seed {seed}";
+
     // The JSON options the binder reads an argument with, named once: RollFunction binds with them and
     // ReadsAsChoice reads a choice with them, so the check and the binding cannot come to differ. They are
     // AIFunctionFactory's own default, so the schema and the binding are what they were (ADR-016).

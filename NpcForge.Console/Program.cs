@@ -1,6 +1,7 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using NpcForge;
+using System.Diagnostics;               // UnreachableException
 using System.Text;                      // Encoding
 using System.Text.Json;                 // JsonSerializer
 
@@ -13,14 +14,15 @@ Console.OutputEncoding = Encoding.UTF8;
 Console.InputEncoding = Encoding.UTF8;
 
 // No host, no DI container. Everything is wired by hand, in the order it happens:
-// config, then the saves, then the client, then the options, then the dice, then interview, then
-// CharacterRun's roll, name and write, then the question whether to keep it (save, again or leave).
-// "again" repeats CharacterRun with the same answers and scene. The core is called in-process
-// (ADR-014): this file builds its dice and its store and hands them in.
-// --list and --load come straight after the saves, before the client and the dice, and the model is
-// never called. With --lab, the lab takes over after the dice and writes a sheet instead of a save. With
-// no answer flag, the interview reads the GM's scene, and the roll waits for the GM's yes. The roll comes
-// before the writer's first turn, which is why the order has to stay visible.
+// config, then the saves, then the client, then the run (its cap, options and dice), then the interview,
+// then the run's roll, name and write, then the question whether to keep it (save, again or leave).
+// "again" rolls again with the same answers and scene. The core is called in-process (ADR-014): this
+// file builds its store and the run and hands in the model.
+// --list and --load come straight after the saves, before the client and the run, and the model is
+// never called. With --lab, the lab takes over after the client, with wiring of its own, and writes a
+// sheet instead of a save. With no answer flag, the interview reads the GM's scene, and the roll waits
+// for the GM's yes. The roll comes before the writer's first turn, which is why the order has to stay
+// visible.
 
 var config = new ConfigurationBuilder()
     .AddUserSecrets<Program>()          // API keys live here, never in appsettings or the repo
@@ -139,148 +141,163 @@ IChatClient client = ModelClients.Create(provider, model, config, run.Recording)
 if (recordTo is not null)
     client = new RecordingChatClient(client, recordTo, run.RecordedFlags());
 
-// Outermost, so every model call this session makes, interview and writer alike, counts against
-// one allowance, and a refused call is never recorded or sent.
-client = new SpendingCap(client, SpendingCap.TokensPerSession);
+// Where the core's trace lines go: stderr, beside this file's own [app] lines.
+var report = new ConsoleReport();
 
-var options = ModelOptions.New(model);
-
-// The dice: one Dice for the whole run, seeded by --seed or random. Every roll in the run casts from
-// it, a lab's variants and each roll again included, so under --seed the next roll takes the next
-// dice and a run with roll agains gives the same characters every time. A new Dice, or a re-seed,
-// would roll the first character again (ADR-013, decision 3). Only --seed seeds it.
-var dice = new Dice(seed);
-Console.Error.WriteLine(seed is null ? "[app] dice: random" : $"[app] dice: seed {seed}");
-
-// A roll the dice refuse and the spending cap each end the run here, once. The dice refuse a field they
-// cannot read, from a flag, the interview or the lab, before any die is cast and before the writer is
-// called. The cap refuses any call: an interview turn, or the namer or the writer on any roll again.
-// Each roll again draws on the same SpendingCap, so a GM who keeps rolling reaches it. Nothing is saved
-// either way, because only "save" saves and both come before the question (ADR-013, decision 7).
-try
+// The lab is one visible branch: it rolls once and writes every variant through the same
+// ChatAgent.WriteAsync a normal run uses. It saves nothing, and asks before any model call. It keeps its
+// own wiring, because only the console uses it: its own spending cap, options and dice, and the same dice
+// line a run opens with. The dice refuse a field they cannot read, before any die is cast and before the
+// writer is called, and the lab lets that through (ADR-016, decision 2).
+if (run.Lab is not null)
 {
-    // The lab is one visible branch: it rolls once and writes every variant through the same
-    // ChatAgent.WriteAsync a normal run uses. It saves nothing, and asks before any model call.
-    if (run.Lab is not null)
+    var labDice = new Dice(seed);
+    report.Trace(Dice.TraceLine(seed));
+    try
     {
-        var ended = await Lab.RunAsync(client, options, dice, run, Console.In, CancellationToken.None);
+        var ended = await Lab.RunAsync(
+            new SpendingCap(client, SpendingCap.TokensPerSession), ModelOptions.New(model), labDice, run, Console.In,
+            report, CancellationToken.None);
 
         // As a normal run does when no name follows the dice: the lab has said why, and it is a failure.
         if (ended.NoName)
             Environment.ExitCode = 1;
-        return;
     }
-
-    // Every tone the dice can roll needs a file in the skill folder. A gap is found now, before the
-    // interview and before the writer is paid for, and not when a roll lands on that tone (ADR-009).
-    ToneFiles.Require(Dice.Fields, [WriterInput.DefaultSkillDir]);
-
-    // The answers: from the flags, or from the GM's scene when no answer flag was given (ADR-007).
-    // Either way a plain set of roll arguments. The interview never rolls; it only says what to roll
-    // with, and only after the GM's yes.
-    Dictionary<string, object?> rollArguments;
-    // The GM's scene, for the writer (ADR-008). Null for a run with answer flags, which has none.
-    string? scene = null;
-    if (run.Interview)
+    catch (RollRefusedException ex)
     {
-        // The fields come from the roll's own schema, so the console keeps no copy of them.
-        var fields = Dice.Fields;
+        NotRolled(ex.Reason);
+    }
+    return;
+}
 
-        // A scene may leave a field out, and the writer then needs that field's not-given file. Only this
-        // path can produce a null, so a flag run and a lab are not checked (ADR-010, decision 5). Found
-        // now, before the greeting, so a gap costs nothing.
-        NotGivenFiles.Require(fields, [WriterInput.DefaultSkillDir]);
+// The run: this session's one spending cap, one set of options and one Dice, which every step below draws
+// on, so a GM who keeps rolling reaches the cap. It prints the dice line. Nothing is saved when a step
+// stops, because only "save" saves and every stop comes before the question (ADR-013, decision 7).
+var characterRun = new CharacterRun(client, provider, model, seed, report);
 
-        // The dialogue goes to stderr, so stdout stays the character text alone (lesson 007). The
-        // required field the scene never mentions is asked for, not filled from a flag default (ADR-010,
-        // decision 4); flag runs keep their defaults, in the else branch.
-        var told = await SceneInterview.RunAsync(
-            client, options, fields, Console.In, Console.Error, CancellationToken.None);
+// Every tone the dice can roll needs a file in the skill folder. A gap is found now, before the
+// interview and before the writer is paid for, and not when a roll lands on that tone (ADR-009).
+ToneFiles.Require(Dice.Fields, [WriterInput.DefaultSkillDir]);
 
-        // Anything but yes, end of input included: nothing is rolled, written or saved.
-        if (told is null)
-        {
+// The Ask is what every roll in this run is made from: the same answers and the same scene each time
+// round. It comes from the flags, or from the GM's scene when no answer flag was given (ADR-007). Either
+// way a plain set of roll arguments. The interview never rolls; it only says what to roll with, and only
+// after the GM's yes.
+Ask ask;
+if (run.Interview)
+{
+    // A scene may leave a field out, and the writer then needs that field's not-given file. Only this
+    // path can produce a null, so a flag run and a lab are not checked (ADR-010, decision 5). Found
+    // now, before the greeting, so a gap costs nothing.
+    NotGivenFiles.Require(Dice.Fields, [WriterInput.DefaultSkillDir]);
+
+    // The dialogue goes to stderr, so stdout stays the character text alone (lesson 007). The required
+    // field the scene never mentions is asked for, not filled from a flag default (ADR-010, decision 4);
+    // flag runs keep their defaults, in the else branch.
+    switch (await characterRun.InterviewAsync(Console.In, Console.Error, CancellationToken.None))
+    {
+        case Interviewed.Told told:
+            ask = told.Ask;
+            break;
+        case Interviewed.NotYes:
+            // Anything but yes, end of input included: nothing is rolled, written or saved.
             Console.Error.WriteLine("[app] not rolled: the GM did not say yes");
             return;
-        }
-        rollArguments = told.RollArguments;
-        scene = told.Scene;
+        case Interviewed.Stopped stopped:
+            Stopped(stopped.Message);
+            return;
+        default:
+            throw new UnreachableException();
     }
-    else
+}
+else
+{
+    // The parameter names come from the flag table (RunOptions.RollArguments), not from here. No scene.
+    ask = new Ask(run.RollArguments(), null);
+}
+
+// Roll, show, ask; "again" goes round. Every roll uses this run's one Dice and one cap, so under --seed
+// the next roll takes the next dice and the characters come out the same every time. The loop names
+// "again", so no other answer can go round into another roll, which is a paid call.
+Draft draft;
+Keep keep;
+do
+{
+    // Roll, name and write are one step (CharacterRun): the app rolls the dice itself, prints the brief,
+    // then the namer names the character and the writer writes it. Only a written character goes on to
+    // the question; every other ending stops the run here. An ending that forgot to leave would reach the
+    // next line with no draft, which does not compile.
+    switch (await characterRun.RollAndWriteAsync(ask, CancellationToken.None))
     {
-        // The parameter names come from the flag table (RunOptions.RollArguments), not from here.
-        rollArguments = run.RollArguments();
+        case Rolled.Written written:
+            draft = written.Draft;
+            break;
+        case Rolled.NoName noName:
+            // No name followed the dice, so the writer was never called: nothing is written or saved.
+            Console.Error.WriteLine($"[app] not written: {noName.Message}");
+            Environment.ExitCode = 1;
+            return;
+        case Rolled.Refused refused:
+            NotRolled(refused.Reason);
+            return;
+        case Rolled.Stopped stopped:
+            Stopped(stopped.Message);
+            return;
+        default:
+            throw new UnreachableException();
     }
+    Console.WriteLine(draft.Written.Text);
 
-    // The Ask is what every roll in this run is made from: the same answers and the same scene each
-    // time round. The scene is the GM's, or null for a run with answer flags.
-    var ask = new Ask(rollArguments, scene, provider);
+    // Keep: the GM chooses, in every run (ADR-013, decisions 1 and 2).
+    keep = await KeepQuestion.AskAsync(Console.In, Console.Error, CancellationToken.None);
+}
+while (keep == Keep.Again);
 
-    // Roll, show, ask; "again" goes round. Every roll uses this run's one Dice and one client, so
-    // under --seed the next roll takes the next dice and the characters come out the same every time.
-    while (true)
-    {
-        // Roll, name and write are one step (CharacterRun): the app rolls the dice itself, prints
-        // the brief, then the namer names the character and the writer writes it.
-        Draft draft;
+// Only "save" saves, so only the character on the screen when the GM types it is saved.
+switch (keep)
+{
+    case Keep.Save:
+        int savedAs;
         try
         {
-            draft = await CharacterRun.RollAndWriteAsync(client, options, dice, ask, CancellationToken.None);
+            savedAs = await CharacterRun.SaveAsync(saves, draft, CancellationToken.None);
         }
-        catch (NoNameException ex)
+        catch (InvalidDataException ex)
         {
-            // No name followed the dice, so the writer was never called: nothing is written or saved.
-            Console.Error.WriteLine($"[app] not written: {ex.Message}");
+            // The character was written and shown, and the file it would join will not parse,
+            // so nothing is written over it (ADR-015, decision 4).
+            Console.Error.WriteLine($"[app] not saved: {ex.Message}");
             Environment.ExitCode = 1;
             return;
         }
-        Console.WriteLine(draft.Written.Text);
-
-        // Keep: the GM chooses, in every run (ADR-013, decisions 1 and 2). Only "save" saves, so only
-        // the character on the screen when the GM types it is saved.
-        switch (await KeepQuestion.AskAsync(Console.In, Console.Error, CancellationToken.None))
-        {
-            case Keep.Again:
-                continue;
-            case Keep.Save:
-                int savedAs;
-                try
-                {
-                    savedAs = await CharacterRun.SaveAsync(saves, draft, CancellationToken.None);
-                }
-                catch (InvalidDataException ex)
-                {
-                    // The character was written and shown, and the file it would join will not parse,
-                    // so nothing is written over it (ADR-015, decision 4).
-                    Console.Error.WriteLine($"[app] not saved: {ex.Message}");
-                    Environment.ExitCode = 1;
-                    return;
-                }
-                // Where, when this run chose the file, so a save in a temp file can be found.
-                Console.Error.WriteLine(charactersPath is null
-                    ? $"[app] saved as {savedAs}"
-                    : $"[app] saved as {savedAs} in {charactersPath}");
-                return;
-            case Keep.Leave:
-                Console.Error.WriteLine("[app] not saved");
-                return;
-            case Keep.EndOfInput:
-                Console.Error.WriteLine("[app] not saved: end of input");
-                return;
-        }
-    }
+        // Where, when this run chose the file, so a save in a temp file can be found.
+        Console.Error.WriteLine(charactersPath is null
+            ? $"[app] saved as {savedAs}"
+            : $"[app] saved as {savedAs} in {charactersPath}");
+        return;
+    case Keep.Leave:
+        Console.Error.WriteLine("[app] not saved");
+        return;
+    case Keep.EndOfInput:
+        Console.Error.WriteLine("[app] not saved: end of input");
+        return;
+    default:
+        throw new UnreachableException();
 }
-catch (RollRefusedException ex)
+
+// The two stops, worded once. Exit code 1 and no stack trace: the run was stopped on purpose, not by a
+// fault.
+//
+// The dice refused a field. The reason names the field and what it takes, so the GM can mend the flag.
+static void NotRolled(string reason)
 {
-    // The reason names the field and what it takes, so the GM can mend the flag. Exit code 1 and no
-    // stack trace: the dice refused, nothing faulted.
-    Console.Error.WriteLine($"[app] not rolled: {ex.Reason}");
+    Console.Error.WriteLine($"[app] not rolled: {reason}");
     Environment.ExitCode = 1;
 }
-catch (SpendingCapReachedException ex)
+
+// The spending cap refused a call. Its own message says how much was used.
+static void Stopped(string message)
 {
-    // The cap's own message says how much was used. Exit code 1 and no stack trace: the run was
-    // stopped on purpose, not by a fault.
-    Console.Error.WriteLine($"[app] stopped: {ex.Message} Nothing was saved.");
+    Console.Error.WriteLine($"[app] stopped: {message} Nothing was saved.");
     Environment.ExitCode = 1;
 }
