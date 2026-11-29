@@ -13,9 +13,15 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- For two tests of what a request never reaches, or only by a race: a roll the dice refuse, and a
-         roll's stream that waits for another's. -->
+    <!-- For the tests of the database store, and for two tests of what a request never reaches, or only by a
+         race: a roll the dice refuse, and a roll's stream that waits for another's. -->
     <InternalsVisibleTo Include="NpcForge.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The site's database (ADR-021, decision 2). Design is for `dotnet ef`, which writes the migrations. -->
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>

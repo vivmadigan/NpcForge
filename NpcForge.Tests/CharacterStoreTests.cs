@@ -1,12 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;    // ExecuteDelete
+using NpcForge.Api;
 
 namespace NpcForge.Tests;
 
 // The save, load and list rules, written once and run against every ICharacterStore (ADR-014,
 // decision 9; ROADMAP.md epic 5, "Done when"). Each store is a small subclass below, so xUnit runs every
-// test here once per store, and a database store in epic 6 is one more subclass. The tests say what a
-// caller sees, not how a store keeps it.
+// test here once per store. The tests say what a caller sees, not how a store keeps it.
 public abstract class CharacterStoreTests
 {
     // A fresh, empty store for each test (xUnit makes a new instance per test).
@@ -136,10 +137,53 @@ public abstract class CharacterStoreTests
             Assert.False(loaded.Brief.TryGetProperty(newer, out _), $"{newer} appeared in an old brief"));
     }
 
+    // Two stores on the same saves, saving at the same moment. The saves come from two real threads: a
+    // save's work runs on the caller's thread when nothing waits, so Task.WhenAll over two calls could run
+    // them one after the other and pass with no lock (ADR-019 decision 10, lesson 022). The Barrier sends both
+    // threads into the same save, round after round, so the overlap is not left to chance. Not a test of
+    // every store: the in-memory one belongs to a single thread.
+    protected static async Task AssertNumbersOfTheirOwn(ICharacterStore first, ICharacterStore second)
+    {
+        const int rounds = 50;
+        ICharacterStore[] stores = [first, second];
+        using var barrier = new Barrier(2);
+
+        Task<List<(int Number, string Text)>> SaveOnItsOwnThread(int which) => Task.Factory.StartNew(() =>
+        {
+            var saved = new List<(int, string)>();
+            try
+            {
+                for (var round = 1; round <= rounds; round++)
+                {
+                    barrier.SignalAndWait();
+                    var text = $"{(char)('A' + which)}-{round}";
+                    saved.Add((stores[which].SaveAsync(Saved(text), Ct).GetAwaiter().GetResult(), text));
+                }
+            }
+            catch
+            {
+                // The other thread would wait at the barrier for a partner that is gone, and the test
+                // would hang instead of failing with this exception.
+                barrier.RemoveParticipant();
+                throw;
+            }
+            return saved;
+        }, TaskCreationOptions.LongRunning);
+
+        var results = await Task.WhenAll(SaveOnItsOwnThread(0), SaveOnItsOwnThread(1)).WaitAsync(TimeSpan.FromSeconds(60));
+        var saves = results.SelectMany(each => each).ToList();
+
+        Assert.Empty(saves.GroupBy(save => save.Number).Where(group => group.Count() > 1)
+            .Select(group => $"number {group.Key} was given to {string.Join(" and ", group.Select(save => save.Text))}"));
+        foreach (var (number, text) in saves)
+            Assert.Equal(text, (await first.LoadAsync(number, Ct))?.Text);
+        Assert.Equal(2 * rounds, (await second.ListAsync(Ct)).Count);
+    }
+
     protected static SavedCharacter Saved(string text) =>
         new(Brief("""{"setting":"an inn","occupation":"innkeeper"}"""), new CharacterName(["Tam"], "Reed"), text);
 
-    private static JsonElement Brief(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    protected static JsonElement Brief(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
     // The file indents what it keeps, so a loaded brief's raw text differs from the saved one by white
     // space alone. Compared compact, the names, the values and their order must still be the same.
@@ -204,48 +248,10 @@ public sealed class FileCharacterStoreTests : CharacterStoreTests, IDisposable
     }
 
     // The console and the API are two processes on one characters.json, each with its own store
-    // (ADR-019, decision 5). Two stores on one file stand for them. The saves come from two real
-    // threads: SaveAsync's work runs on the caller's thread when nothing waits, so Task.WhenAll over two
-    // calls would run them one after the other and pass with no lock (decision 10, lesson 022). The
-    // Barrier sends both threads into the same save, round after round, so the overlap is not left to chance.
+    // (ADR-019, decision 5). Two stores on one file stand for them.
     [Fact]
-    public async Task Two_stores_saving_at_the_same_moment_give_every_save_a_number_of_its_own()
-    {
-        const int rounds = 50;
-        FileCharacterStore[] stores = [new(_path), new(_path)];
-        using var barrier = new Barrier(2);
-
-        Task<List<(int Number, string Text)>> SaveOnItsOwnThread(int which) => Task.Factory.StartNew(() =>
-        {
-            var saved = new List<(int, string)>();
-            try
-            {
-                for (var round = 1; round <= rounds; round++)
-                {
-                    barrier.SignalAndWait();
-                    var text = $"{(char)('A' + which)}-{round}";
-                    saved.Add((stores[which].SaveAsync(Saved(text), Ct).GetAwaiter().GetResult(), text));
-                }
-            }
-            catch
-            {
-                // The other thread would wait at the barrier for a partner that is gone, and the test
-                // would hang instead of failing with this exception.
-                barrier.RemoveParticipant();
-                throw;
-            }
-            return saved;
-        }, TaskCreationOptions.LongRunning);
-
-        var results = await Task.WhenAll(SaveOnItsOwnThread(0), SaveOnItsOwnThread(1)).WaitAsync(TimeSpan.FromSeconds(60));
-        var saves = results.SelectMany(each => each).ToList();
-
-        Assert.Empty(saves.GroupBy(save => save.Number).Where(group => group.Count() > 1)
-            .Select(group => $"number {group.Key} was given to {string.Join(" and ", group.Select(save => save.Text))}"));
-        foreach (var (number, text) in saves)
-            Assert.Equal(text, (await stores[0].LoadAsync(number, Ct))?.Text);
-        Assert.Equal(2 * rounds, (await stores[1].ListAsync(Ct)).Count);
-    }
+    public Task Two_stores_saving_at_the_same_moment_give_every_save_a_number_of_its_own() =>
+        AssertNumbersOfTheirOwn(new FileCharacterStore(_path), new FileCharacterStore(_path));
 
     // The other front end is saving, and it holds the file as another process would. The list must wait,
     // then answer. It is looked at while the hold is on, so the test sees the wait itself and not only the
@@ -308,4 +314,77 @@ public sealed class InMemoryCharacterStoreTests : CharacterStoreTests
     protected override ICharacterStore Store => _store;
 
     protected override void Remove(int number) => _store.Remove(number);
+}
+
+[Trait("Category", "Database")]
+[Collection(PostgresCollection.Name)]
+public sealed class PostgresCharacterStoreTests : CharacterStoreTests
+{
+    private readonly PostgresServer _postgres;
+
+    // The server is shared, so a store is fresh because nobody else has its person.
+    private readonly string _person = Guid.NewGuid().ToString();
+
+    public PostgresCharacterStoreTests(PostgresServer postgres)
+    {
+        _postgres = postgres;
+        Store = StoreOf(_person);
+    }
+
+    protected override ICharacterStore Store { get; }
+
+    private PostgresCharacterStore StoreOf(string person) => new(_postgres.Contexts, person);
+
+    protected override void Remove(int number)
+    {
+        using var db = _postgres.Contexts.CreateDbContext();
+        db.Saves.Where(save => save.Person == _person && save.Number == number).ExecuteDelete();
+    }
+
+    // Two saves of one person at the same moment, as two of the API's requests send them.
+    [Fact]
+    public Task Two_stores_saving_at_the_same_moment_give_every_save_a_number_of_its_own() =>
+        AssertNumbersOfTheirOwn(StoreOf(_person), StoreOf(_person));
+
+    // ADR-015, decision 1: each store counts on its own. One friend's shelf is never another's.
+    [Fact]
+    public async Task Two_people_each_number_from_1_and_neither_lists_or_loads_the_others_saves()
+    {
+        var theirs = StoreOf(Guid.NewGuid().ToString());
+
+        Assert.Equal(1, await Store.SaveAsync(Saved("mine"), Ct));
+        Assert.Equal(1, await theirs.SaveAsync(Saved("theirs"), Ct));
+        Assert.Equal(2, await theirs.SaveAsync(Saved("theirs too"), Ct));
+
+        Assert.Equal([1], (await Store.ListAsync(Ct)).Select(row => row.Number));
+        Assert.Equal([1, 2], (await theirs.ListAsync(Ct)).Select(row => row.Number));
+        Assert.Equal("mine", (await Store.LoadAsync(1, Ct))!.Text);
+        Assert.Equal("theirs", (await theirs.LoadAsync(1, Ct))!.Text);
+        Assert.Null(await Store.LoadAsync(2, Ct));
+    }
+
+    // The file indents what it keeps, so the port's own test compares a brief with the white space left out.
+    // The database keeps it byte for byte: the spacing, the keys' order and the escapes (ADR-021, decision 2).
+    [Fact]
+    public async Task A_brief_comes_back_byte_for_byte()
+    {
+        const string brief = """{ "setting":"the Gull's Rest",  "age" : 40.0, "playersWant":null,"a":"café caf\u00e9" }""";
+
+        var number = await Store.SaveAsync(new SavedCharacter(Brief(brief), null, "text"), Ct);
+
+        Assert.Equal(brief, (await Store.LoadAsync(number, Ct))!.Brief.GetRawText());
+    }
+
+    // Rows that went in out of order, which no save can make: Postgres gives rows back in whatever order it
+    // reads them unless it is told one. One statement, so one connection writes both: two connections may
+    // each write to a page of their own, and the pages are read in order.
+    [Fact]
+    public async Task A_list_is_in_number_order_whatever_order_the_rows_went_in()
+    {
+        await using var db = await _postgres.Contexts.CreateDbContextAsync();
+        await db.Database.ExecuteSqlAsync(
+            $"insert into saves (person, number, brief, text) values ({_person}, 3, '{{}}', 'text'), ({_person}, 1, '{{}}', 'text')");
+
+        Assert.Equal([1, 3], (await Store.ListAsync(Ct)).Select(row => row.Number));
+    }
 }
