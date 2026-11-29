@@ -5,13 +5,13 @@ description: Drive NpcForge, a .NET console app, the website's API (NpcForge.Api
 
 # Verify NpcForge
 
-NpcForge is a CLI. `dotnet run --project NpcForge.Console` calls `NpcForge.Core` in-process: one process, no ports. The core's dice roll a character brief. A model writes the character, the app saves it, and it prints. The answer is stdout. The trace is stderr, each line prefixed `[app]`, `[skill]`, `[loop]`, `[tool]` or `[interview]`. The website is the second front end on the same core: `NpcForge.Api` serves it as JSON, and `NpcForge.AppHost` starts the API and `NpcForge.Web`'s pages together. Those are servers that must be stopped (`features/api-and-pages.md`). The core is driven through the console, the API and `dotnet test`.
+NpcForge is a CLI. `dotnet run --project NpcForge.Console` calls `NpcForge.Core` in-process: one process, no ports. The core's dice roll a character brief. A model writes the character, the app saves it, and it prints. The answer is stdout. The trace is stderr, each line prefixed `[app]`, `[skill]`, `[loop]`, `[tool]` or `[interview]`. The website is the second front end on the same core: `NpcForge.Api` serves it as JSON, and `NpcForge.AppHost` starts its Postgres database, the API and `NpcForge.Web`'s pages together. Those are servers that must be stopped (`features/api-and-pages.md`). The core is driven through the console, the API and `dotnet test`.
 
 ## Nothing here costs money
 
 A normal run calls OpenAI, and the owner's user secrets hold real keys. A run is paid unless it uses `--provider replay` or the roll fails first. AGENTS.md says a paid run needs the owner's yes, with the command and why. A paid run is never part of this skill.
 
-`$V api start` and `$V apphost start` run the API on the stand-in model: `NPCFORGE_PROVIDER=stand-in` and `NPCFORGE_OFFLINE=1`, which refuses a paid provider if the first is ever lost. The helper refuses `--provider` with anything but `stand-in`.
+`$V api start` and `$V apphost start` run the API on the stand-in model: `NPCFORGE_PROVIDER=stand-in` and `NPCFORGE_OFFLINE=1`, which refuses a paid provider if the first is ever lost. The helper refuses `--provider` with anything but `stand-in`. Neither reaches the owner's saves: `api` runs on a container of its own, and `apphost` runs with `NPCFORGE_SCRATCH=1`, which leaves the owner's volume `npcforge-postgres` out.
 
 `scripts/npcforge-verify.sh run` is the only way this skill starts the console. It enforces three fences:
 - `--provider replay` answers from the recorded run in `NpcForge.Tests/Fixtures/replay.jsonl`. The helper refuses any other `--provider`.
@@ -34,7 +34,7 @@ A console drive is one `dotnet run`, with nothing to stop. `api` and `apphost` s
 ## Doctor
 
 `$V doctor` is read-only. Run it first, and again whenever anything looks off. It checks:
-- `dotnet` is on `PATH`.
+- `dotnet` is on `PATH`, and Docker is running.
 - Each of the six projects (Core, Adapters, Console, Api, AppHost, Tests) was built after its newest `.cs` or `.csproj`. `api start` and `apphost start` run `--no-build`.
 - The Console's and the Api's `bin` hold the same `npc-writer/SKILL.md` and `scene-interviewer/SKILL.md` as the source. The model is told the `bin` copy.
 - The fixture exists and its line 1 is a plain JSON array of flags.
@@ -51,9 +51,9 @@ Every Bash call is a fresh shell, so begin each with `V=.claude/skills/verify/sc
 | `$V replay [--split] [--save F\|--temp-save] [--answer T] NAME [-- flags]` | Replays the recorded run with line 1 of the fixture as the answers. Flags after `--` override them. `--temp-save` names no save file, so the app picks a temp one and the helper reads its path from the `[app] saved as` line. `--answer T` is what the GM types after the character, as `printf %b` text. A replay answers `save\n` unless told otherwise, and `--answer ''` is end of input. |
 | `$V load N` | `--load N` against `save.json`, split into `.stdout` and `.stderr`. |
 | `$V run [--split] [--save F\|--temp-save] [--answer T] NAME -- flags` | Any console flags, behind the three fences. Its stdin is a file holding the `--answer` text, empty by default, so a run never waits on the caller's terminal. |
-| `$V test [FILTER]` | `dotnet test --no-build`, optionally `--filter "FullyQualifiedName~FILTER"`. The whole suite takes about 25 s. `dotnet test --no-build --filter "Category!=Process"` runs the tests that start no process in about 5 s (`features/test-suite.md`). |
-| `$V api start [--seed N]`, `$V api stop` | NpcForge.Api alone, in the background, on the first free port from 5400, with a copy of `NpcForge.Web/src/madeUp/saves.json` in `$D` as its saves. Start waits until `/api/saves` answers, then prints the URL, also in `$D/api.url`. Stop ends the recorded tree and checks nothing of it is left. |
-| `$V apphost start [--seed N]`, `$V apphost stop` | The AppHost: the API at `http://localhost:5180`, the dashboard at 15180 and the pages, whose URL is in `$D/apphost.pages`. Refuses to start if any fixed port is held. Same saves copy, wait and stop. |
+| `$V test [FILTER]` | `dotnet test --no-build`, optionally `--filter "FullyQualifiedName~FILTER"`. The whole suite needs Docker, and AGENTS.md says how long it takes. `dotnet test --no-build --filter "Category!=Process&Category!=Database"` runs the tests that start no process and no container (`features/test-suite.md`). |
+| `$V api start [--seed N]`, `$V api stop` | NpcForge.Api alone, in the background, with a Postgres container of its own, on the first two free ports from 5400. Start waits until `/api/saves` answers, seeds the saves in `NpcForge.Web/src/madeUp/saves.json`, then prints the URL, also in `$D/api.url`. The container's name is in `$D/api.postgres`. Stop ends the recorded tree, removes the container and checks nothing of either is left. |
+| `$V apphost start [--seed N]`, `$V apphost stop` | The AppHost: Postgres with no saves in it, the API at `http://localhost:5180`, the dashboard at 15180 and the pages, whose URL is in `$D/apphost.pages`. Refuses to start if any fixed port is held. Same wait and stop. |
 | `$V fixture-flags` | Prints line 1 of the fixture, one flag per line. |
 
 Each run gets its own save file in the run directory, `save.json` unless `--save` names another. `NPCFORGE_CHARACTERS` is set on the console child only and never exported, so later hand-typed runs in the same shell do not save there. Use `--save` for any run that must not touch `save.json`, such as a refusal or a drift check.
@@ -103,7 +103,7 @@ Replace a value (`= null`, `= []`). Do not comment a line out. Commenting the on
 ## Cleanup
 
 - Processes. Every console run ends on its own, and the helper's watchdog (GNU `timeout`, `NPCFORGE_VERIFY_TIMEOUT`, 180 seconds) ends a hung run and its children. Run `$V cleanup` to list any `NpcForge.*` process still up. Never kill by name. Stop only a process you started, by PID. One you did not start belongs to the owner.
-- Servers. A server never ends on its own. `$V api stop` and `$V apphost stop` end the one this run directory started, by its recorded pid and tree, and print what was running before and after. A start that fails stops itself. `cleanup` and `doctor` fail while a server is recorded and not stopped. A new `$V start` hides the old directory's servers from `stop`, so it warns: stop them with that directory in `NPCFORGE_VERIFY_DIR`. Do not stop one by hand with `timeout` or `taskkill` on the root alone: the AppHost's DCP, dashboard, API and Vite are not its children.
+- Servers. A server never ends on its own. `$V api stop` and `$V apphost stop` end the one this run directory started, by its recorded pid and tree, and print what was running before and after. A start that fails stops itself. `cleanup` and `doctor` fail while a server is recorded and not stopped. A new `$V start` hides the old directory's servers from `stop`, so it warns: stop them with that directory in `NPCFORGE_VERIFY_DIR`. Do not stop one by hand with `timeout` or `taskkill` on the root alone: the AppHost's DCP, dashboard, API and Vite are not its children, and the database's container is no process of the tree at all.
 - Source. After a break-it edit, `git checkout -- <file>`, then `git status --short` must show only what the task meant to change, and `dotnet build` again.
 - Shell. Nothing is exported, so nothing needs unsetting.
 - Evidence stays. `cleanup` and the helper never delete the run directory. The OS clears `$TEMP` in time, so copy what a PR needs into the PR.

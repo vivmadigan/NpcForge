@@ -13,7 +13,13 @@
   core's ban is on all of `System.Console`, not on `Console.Error` alone. `IRunReport` has only `Trace` until row 8, and `Step`
   and `RunStep` arrive with it, their first reader. In Consequences, "no longer holds after PR 3" means
   row 4. Amended 2026-11-29, when row 8 was built: by the owner's choice, its check that the Container
-  Apps ingress passes the stream on moves to the deploy PR (row 9).
+  Apps ingress passes the stream on moves to the deploy PR (row 9). Amended 2026-11-29, when row 5 was
+  built: the store uses EF Core, by the owner's choice, and the API applies its migrations as it starts.
+  Until row 6 everyone is the one person `local`, an id row 6's stand-in sign-in keeps. An agent's run of
+  the AppHost sets `NPCFORGE_SCRATCH=1`, which leaves the data volume out, where it set
+  `NPCFORGE_CHARACTERS`. The local container is pinned to Postgres 16, because Aspire's own default is 18.
+  ADR-019 decision 4's 500 for a save file that will not parse goes, because no store the API uses throws
+  it, and a database fault is the host's own 500.
 - **Date:** 2026-11-27
 - **Supersedes:** no record whole. It amends ADR-014 (decisions 3, 4 and 7, and three
   consequences), ADR-016 (decision 4), ADR-017 (decisions 2 and 3) and ADR-019 (decisions 2 to 10,

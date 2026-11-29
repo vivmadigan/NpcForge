@@ -46,7 +46,7 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Load a saved character](./load-saved.md) covers `--load N`, its exact output and its refusal of a number that was never saved.
 - [Flag refusals](./flag-guards.md) covers the bad flag combinations that stop before any cost, and a difficulty or a tone the roll rejects before the model is called.
 - [Scene interview](./scene-interview.md) covers a bare run waiting for the scene, and end of input stopping it with nothing rolled or saved.
-- [The API and the pages](./api-and-pages.md) covers starting and stopping `NpcForge.Api` alone or the AppHost with the pages, on the stand-in model and a saves file of the run's own, and proving that a stop leaves nothing running.
+- [The API and the pages](./api-and-pages.md) covers starting and stopping `NpcForge.Api` alone or the AppHost with the pages, on the stand-in model and a Postgres container of the run's own, and proving that a stop leaves nothing running.
 - [Free test suite](./test-suite.md) covers `dotnet test`, a single test by name, and the break-it loop that shows a new test fail.
 
 Not mapped. The paid run (`dotnet run --project NpcForge.Console` with no `--provider replay`), the interview with a real scene and model, and `--record` for real. Whether a character reads well is *needs my eyes*.

@@ -14,18 +14,21 @@ NpcForge.slnx
 ├── NpcForge.Adapters  what two front ends share from the outside world: the model clients and their
 │                      default provider and model, record and replay, and the file store
 ├── NpcForge.Console   the app: flags, the lab, the save question, the list and the owner's characters.json
-├── NpcForge.Api       the website's API, a minimal API on the core: the saves, and the forge's interview, roll and save
-├── NpcForge.AppHost   Aspire's AppHost: starts the API and the pages with one command
+├── NpcForge.Api       the website's API, a minimal API on the core: the saves in Postgres, and the forge's
+│                      interview, roll and save
+├── NpcForge.AppHost   Aspire's AppHost: starts the database, the API and the pages with one command
 └── NpcForge.Tests     xUnit, free: fake models, the real dice and tools, the whole app against a recording,
-                       and the API run in-process
+                       the API run in-process, and the database store on a real Postgres
 
 NpcForge.Web           the website's pages, outside the solution: Vite, React and TypeScript, with npm
 ```
 
 Each front end calls the core in-process and hands it what lives outside it: an `IChatClient` for the
-model and an `ICharacterStore` for the saves, the core's two ports (ADR-014). Both front ends build
-them from `NpcForge.Adapters`, which references the core and the vendor packages and never a front
-end (ADR-019, `AdaptersReferenceTests`). An adapter only one front end uses stays in that front end.
+model and an `ICharacterStore` for the saves, the core's two ports (ADR-014). Both front ends build the
+model clients from `NpcForge.Adapters`, which references the core and the vendor packages and never a
+front end (ADR-019, `AdaptersReferenceTests`). An adapter only one front end uses stays in that front end,
+as the API's database store does. The console's file store stays in `NpcForge.Adapters` because epic 6's
+copy of the owner's saves uses it (ADR-021, decision 5).
 Inside the core, folders follow the domain: `Brief`, `Interview`, `Writing`, `Loop`, `Saves`.
 `CoreReferenceTests` and the core's `BannedSymbols.txt` hold the core's edge: it references only .NET
 and Microsoft.Extensions.AI.Abstractions, never touches the console (its trace goes to the `IRunReport`
@@ -112,15 +115,14 @@ may hide a save that landed. A 404 from `loadSave` is "no save numbered", not a 
 
 Each state opens by name, as `?state=<name>` on its own path. `src/madeUp/states.ts` is the one table
 of them, so a state that no longer fits its page fails `tsc`. `src/madeUp/` holds their data, and its
-`saves.json` also seeds the browser tests' API. A
-button on a named state that calls the API sends an interview id the API never held, such as
-`bakery`, and so ends in the failure state on purpose.
+`saves.json` also seeds the browser tests' database. A button on a named state that calls the API sends an
+interview id the API never held, such as `bakery`, and so ends in the failure state on purpose.
 
 ### The API
 
-`NpcForge.Api` is a minimal API on the core and the adapters (ADR-019). DI holds an `ICharacterStore`,
-a `ModelChoice` and one `Forge`. Each route is one function of `src/api.ts`, and `ForgeApiTests` and
-`SavesApiTests` hold each fault's status:
+`NpcForge.Api` is a minimal API on the core and the adapters (ADR-019). DI holds an `ICharacterStore`
+for each request ("Storage"), a `ModelChoice` and one `Forge`. Each route is one function of
+`src/api.ts`, and `ForgeApiTests` and `SavesApiTests` hold each fault's status:
 
 | Route | Answers |
 | --- | --- |
@@ -151,12 +153,10 @@ request it sends a model equal to the console's for one seed. A kept draft holds
 first save, so a double click saves once; a save that faulted is forgotten, so a retry can try
 again.
 
-Its settings are in `ForgeSettings` and `SavesPath`, and AGENTS.md "Build and run" says how a free
-run sets them. They carry the app's prefix because the host reads every environment variable as a
-setting. The API has no default saves file. The AppHost checks the full-path rule ("Storage") itself
-before it starts anything, because `dotnet run` starts it in its project folder and the store's
-refusal would show only in the dashboard. A provider the API cannot build stops it at start-up, and
-`replay` is the console's alone, because it needs a recording.
+The forge's settings are in `ForgeSettings`, and AGENTS.md "Build and run" says how a free run sets
+them. They carry the app's prefix because the host reads every environment variable as a setting. A
+provider the API cannot build stops it at start-up, and `replay` is the console's alone, because it
+needs a recording.
 
 The model client is made at the first model call, not at start-up, so the saved page works with no
 key, and a factory that throws is not kept, so a key set later is found without a restart. The API
@@ -165,12 +165,12 @@ carries the console's user-secrets id, so a Development run finds the console's 
 
 Faults are problem details. A model that cannot be built (no key, or the offline stop) is a 503,
 mapped around the client's creation alone, because its error type is one a bug elsewhere throws too.
-A save file that will not parse is a 500 with the store's message; the routes catch
-`InvalidDataException` only. A file held longer than the store waits ("Storage"), and any other
-fault, reaches the host as the bug it is. A roll's fault past its first event cannot be a status, so
-it is a `failed` event in the same shape, and the forge logs it, because the host never sees it. The
-spending cap and no name are outcomes with a `kind`, not faults, because the page shows them as
-states.
+No route catches a store's fault: a database that stops answering is the host's 500, which the host logs
+and the page shows as its failure state. EF's own lines about its SQL and its connections are off in the
+API's log, at Error too, because a first start prints failures that are not faults (`Program.cs`). A
+roll's fault past its first event cannot be a status, so it is a `failed` event in the same shape, and
+the forge logs it, because the host never sees it. The spending cap and no name are outcomes with a
+`kind`, not faults, because the page shows them as states.
 
 `StandInChatClient` is the free, scripted model for `stand-in`. It tells the namer by its system
 message and the interviewer by the `record_answer` tool it is offered; the writer is the rest. It
@@ -180,14 +180,24 @@ the cap.
 
 ### The AppHost
 
-`dotnet run --project NpcForge.AppHost` starts the API and the pages; the dashboard's address and
-login are in its output. The pages come in through `AddViteApp`. Aspire adds its own `--port` to the
-dev script and Vite honours the last one, so under the AppHost the pages take a port Aspire picks,
-while `npm start` keeps its fixed 5173. The API listens behind Aspire's proxy on its launch profile's
-port. The AppHost's launch profile is http only, so no development certificate is
-needed. The AppHost's environment passes through to the API, which is how AGENTS.md's free run works.
+`dotnet run --project NpcForge.AppHost` starts Postgres in a Docker container, then the API, then the
+pages; the dashboard's address and login are in its output. The pages come in through `AddViteApp`.
+Aspire adds its own `--port` to the dev script and Vite honours the last one, so under the AppHost the
+pages take a port Aspire picks, while `npm start` keeps its fixed 5173. The API listens behind Aspire's
+proxy on its launch profile's port. The AppHost's launch profile is http only, so no development
+certificate is needed. The AppHost's environment passes through to the API, which is how AGENTS.md's free run works.
 ADR-020 pins Aspire's version, and `Directory.Build.props` makes a NuGet audit advisory of
 moderate or higher a build error in every project, so a vulnerable pin fails the build.
+
+The site's saves are in the Docker volume `npcforge-postgres`, which every checkout shares. The database's
+password is in the AppHost's own user secrets, so deleting that file locks the volume. `NPCFORGE_SCRATCH=1`
+leaves the volume out. Two things to know before changing it:
+- Ending the `dotnet run` process ends Aspire's DCP with it, and the container runs on. The next AppHost's
+  DCP removes it before it starts its own. A container that a reboot stopped stays behind and does no harm.
+  Ending `NpcForge.AppHost.exe` alone leaves DCP to remove it.
+- Two Postgres containers on one volume both start and both accept writes. Only the AppHost's fixed ports
+  stop two AppHosts at once, so a change that frees those ports must say what stops them then. A fixed
+  container name is not it: a container a reboot stopped keeps the name, and the next start waits forever.
 
 ## Run options
 
@@ -373,32 +383,39 @@ page, and the console, whose trace already says where a run is, does nothing wit
 
 ## Storage
 
-One JSON file, `NpcForge.Console/characters.json`, behind `ICharacterStore` (`FileCharacterStore`):
-every character the GM chose to save, numbered from 1, the brief, the name and the text together
-(ADR-003, ADR-009, ADR-013). A new save takes one past the highest number, which keeps the port's
-promise of a number greater than every number held (ADR-015). An entry is `{ "brief": {...}, "name":
-{ "syllables": ["Kes", "sa"], "family": "Vale" }, "text": "..." }`.
+Each front end has its own saves, behind `ICharacterStore`, and neither sees the other's. The console keeps
+one JSON file, `NpcForge.Console/characters.json` (`FileCharacterStore`). The site keeps a Postgres
+database (`PostgresCharacterStore`, ADR-021). Each holds every character the GM chose to save, numbered
+from 1, the brief, the name and the text together (ADR-003, ADR-009, ADR-013). A new save takes one past the
+highest number, which keeps the port's promise of a number greater than every number held (ADR-015). An
+entry in the file is `{ "brief": {...}, "name": { "syllables": ["Kes", "sa"], "family": "Vale" }, "text":
+"..." }`, and a row in the database holds the same (`SiteDb.cs`).
 
 **An old save is never re-typed.** The store keeps each brief as the JSON it was saved as
 (`SavedCharacter.Brief` is a `JsonElement`), so an old entry is written back byte for byte and never
 gains a field added later (ADR-009); `SaveFileGuardTests` holds the owner's file to that. A save from
 before the namer has no `name`. A missing brief key shows as unknown on `--load`; a key saved as null
 is not given (`SavedView`). A new save is made from the typed brief (`SavedCharacter.Of`), so it has
-every field. A file that will not parse throws `InvalidDataException` with its path; the console
-reports it as one `[app]` line with exit code 1, and the API as a 500 with the same message. Every
-store passes the same `CharacterStoreTests`, as epic 6's database store
-must.
+every field. A file that will not parse throws `InvalidDataException` with its path, and the console
+reports it as one `[app]` line with exit code 1. Every store passes the same `CharacterStoreTests`.
 
-**The file is locked across processes.** The console and the API each hold a store on the same file
+**The database holds several people's saves.** A row's key is its person and its number, and a store is one
+person's, so every read and write in it names the person. Until sign-in everyone is `local`. A save
+locks its person's numbers until its commit, so two saves at the same moment get different numbers. The brief
+is a `text` column and never `jsonb`, which would reorder its keys. The API migrates the database before
+it listens. To change a table, change `SiteDb.cs` and add a migration (AGENTS.md "Build and run").
+
+**The file is locked across processes.** Two consoles can each hold a store on the same file
 (ADR-019, decision 5). A save opens the file for itself alone across the read, the number and the
 write, so two saves at the same moment get different numbers; it writes over the old bytes and then
 cuts the file to length, so a save that stops part way never leaves an empty file. A list or a load
 opens it shared with readers only. A store that finds the file held retries every `RetryEvery` until
-`HeldFor` has passed, then throws the operating system's `IOException`, which no front end reports as one line yet.
+`HeldFor` has passed, then throws the operating system's `IOException`, which the console does not report
+as one line yet.
 
 **Which file.** `FileCharacterStore` owns the rule that a saves path is a full path with its drive,
-because Windows would read any other from the current drive or folder. Both front ends build their
-store before anything is paid for, so both stop there, and a new front end cannot forget it.
+because Windows would read any other from the current drive or folder. The console builds its store
+before anything is paid for, so it stops there.
 `RunOptions.CharactersPath` decides the console's file, so the rule has one owner: an
 `NPCFORGE_CHARACTERS` the caller set wins; otherwise `--provider replay`, `--record` and `--lab` get a
 fresh `npcforge-<kind>-<guid>.json` in the OS temp folder, so they never write over the characters.json
@@ -436,18 +453,21 @@ One real run is recorded once, and the whole app replays against it for free (AD
 
 ## Tests
 
-`dotnet test` is free: no network and no model. How to run it, and how long it takes, is in AGENTS.md
-"Build and run". Each test class is named for what it guards; read it for the cases.
+`dotnet test` is free: no model, and no network once Docker has the images. How to run it, and how long it
+takes, is in AGENTS.md "Build and run". Each test class is named for what it guards; read it for the cases.
 
 - **A test that starts the console** carries `[Trait("Category", "Process")]` and starts it only
   through `ConsoleProcess`: the build configuration it was built in (lesson 008), a check that the
   build is newer than its source (lesson 013; lesson 016 is the case it cannot see, a file put back
   with its old time), the dead proxy, a timeout, both streams read as
   UTF-8 (lesson 017), and stdin always its own, so a run that reaches the interview never waits on a GM.
-- **The API's tests** run it in-process with `WebApplicationFactory` on a temp saves file, with no
-  port. They key the factory on a type in the API (`SavesPath`, `Forge`), because the console has a
-  `Program` too. No dead proxy guards them. They stay free because they run in Production, which
-  loads no user secret, and the forge's tests put the stand-in under the API (`ForgeHost`).
+- **A test that needs Postgres** carries `[Trait("Category", "Database")]` and shares the one container
+  `PostgresServer` starts. A person, or a database, of its own keeps it apart from the others. The tables
+  come from the migrations, never from `EnsureCreated`, so the tests run on what the site runs on.
+- **The API's other tests** run it in-process with `WebApplicationFactory` on an in-memory store, with no
+  port and no database (`ApiHost`). The factory is keyed on a type in the API (`Forge`), because the
+  console has a `Program` too. No dead proxy guards them. They stay free because they run in Production,
+  which loads no user secret, and on the stand-in.
 - **A test that asserts on `Tool failed:`** must give arguments that would otherwise succeed, or it
   passes for the wrong reason (lesson 004).
 - **`LabRunTests` runs alone**, because it swaps the process-wide `Console.Error` to read the lab's own
@@ -459,10 +479,12 @@ The pages have their own free suite, `npm --prefix NpcForge.Web test`: two `tsc 
 - **Every spec takes `test` and `expect` from `tests/fixture.ts`**, which fails a test whose page raised
   an uncaught error or left a rejected promise unhandled. The check script fails a spec that imports
   them from `@playwright/test`, which would skip that fixture.
-- **Playwright starts its own API and dev server** and reuses neither (lesson 018); the ports are in
-  `playwright.config.ts`. The API runs on the stand-in, seeded and with `NPCFORGE_OFFLINE=1`, on a
-  temp copy of `src/madeUp/saves.json`. Tests run in parallel on that one copy, so a test checks the save it
-  made, by its number, and never a total.
+- **Playwright starts its own Postgres, API and dev server** and reuses none (lesson 018); the ports are in
+  `playwright.config.ts`. The API runs on the stand-in, seeded and with `NPCFORGE_OFFLINE=1`, and the
+  database starts with the saves in `src/madeUp/saves.json`. Tests run in parallel on that one database, so a
+  test checks the save it made, by its number, and never a total. The container's label names the run it
+  belongs to, so a second run is refused and a container a killed run left is cleared away
+  (`tests/startPostgres.mjs`).
 - **Contrast.** `tests/contrast.ts` runs axe's `color-contrast` rule on every named state and after
   each step of the flow, and a result axe cannot judge fails like a violation (lesson 019). The config
   asks for less motion, so the flame is still and the check is the same every run.

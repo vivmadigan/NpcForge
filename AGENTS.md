@@ -54,11 +54,13 @@ pstack, decide how to build it.
 local one, so I push `master` before handing over a task. A PR targets `master`, says how the change
 was proved, and is opened ready for review. I review it and merge it on GitHub.
 
-**My saves.** Uncommitted changes to `NpcForge.Console/characters.json` are characters from my own
-runs. Replays, recordings and tests save to temp files; for any other run of yours, set
-`NPCFORGE_CHARACTERS` to a scratch file, so anything in `characters.json` is mine. When you find
-them, commit them on the branch you are working on, in a commit of their own (`chore(saves): ...`),
-and mention it in the PR. Never revert, reset or overwrite them.
+**My saves.** `NpcForge.Console/characters.json` is the console's, and uncommitted changes to it are
+characters from my own runs. Replays, recordings and tests save to temp files; for any other console run
+of yours, set `NPCFORGE_CHARACTERS` to a scratch file, so anything in `characters.json` is mine. When you
+find them, commit them on the branch you are working on, in a commit of their own (`chore(saves): ...`),
+and mention it in the PR. Never revert, reset or overwrite them. The site's saves are in Postgres. Mine are
+in the Docker volume `npcforge-postgres`: never remove it, and set `NPCFORGE_SCRATCH=1` for any AppHost run
+of yours.
 
 **Tooling.** [pstack](https://github.com/michael-denyer/pstack-claude) is a workflow plugin: its
 `poteto-mode` skill routes any task that touches more than one file, involves a design choice, or
@@ -140,15 +142,15 @@ implementation and `haiku` for cheap checks. pstack's defaults name Fable; the m
 
 ```
 dotnet build
-dotnet test                                        # free: no network, no model calls; about 25 s
-dotnet test --filter "Category!=Process"           # the fast part: starts no console, a few seconds
+dotnet test                                        # free: no model calls; needs Docker; about 30 s
+dotnet test --filter "Category!=Process&Category!=Database"   # the fast part: starts no console and no container; about 10 s
 dotnet run --project NpcForge.Console -- --load 3  # no model call, no API key needed
 dotnet run --project NpcForge.Console -- --list    # no model call: every save, one row each
 dotnet run --project NpcForge.Console              # paid: OpenAI, default model
 dotnet run --project NpcForge.Console -- --provider anthropic --model claude-opus-5   # paid
-dotnet run --project NpcForge.AppHost              # starts NpcForge.Api and the pages; the dashboard's address is in its output; paid once the forge page sends a scene, free on the stand-in (below)
+dotnet run --project NpcForge.AppHost              # starts Postgres, NpcForge.Api and the pages; needs Docker; the dashboard's address is in its output; paid once the forge page sends a scene, free on the stand-in (below)
 npm --prefix NpcForge.Web start                    # the pages alone, at localhost:5173; installs first; every call needs the API at localhost:5180, and a page shows its failure state without it
-npm --prefix NpcForge.Web test                     # free: type check, then the browser tests on their own API, on the stand-in model, and dev server; needs the .NET SDK; first run downloads Chromium
+npm --prefix NpcForge.Web test                     # free: type check, then the browser tests on their own API, on the stand-in model and a Postgres container, and dev server; needs the .NET SDK and Docker; first run downloads Chromium
 npm --prefix NpcForge.Web run screenshots          # free: rewrites docs/design/epic-13/*.png; npm test never does
 ```
 
@@ -163,24 +165,30 @@ npm --prefix NpcForge.Web run screenshots          # free: rewrites docs/design/
   carries the same user-secrets id, so a Development run of it finds the same keys.
 - A build fails while the app is running or paused in the debugger: it locks `NpcForge.Console.dll`.
   The same holds for `NpcForge.Api.dll` while the AppHost or `npm test` has the API up.
-- `npm --prefix NpcForge.Web test` builds and starts `NpcForge.Api` on a temp copy of
-  `src/madeUp/saves.json`, and starts its own dev server. It reuses no server already running, so
-  it fails if something holds its ports (5381 and 5382). Its first run waits for a cold .NET build.
-  `dotnet test` still never starts Node.
+- `npm --prefix NpcForge.Web test` starts a Postgres container, builds and starts `NpcForge.Api` on it,
+  seeds it from `src/madeUp/saves.json`, and starts its own dev server. It reuses no server already
+  running, so it fails if something holds its ports (5381 to 5383). Its first run waits for a cold .NET
+  build. `dotnet test` still never starts Node.
+- `dotnet test`, `npm test`, `npm run screenshots` and the AppHost need Docker running, and a machine's
+  first run pulls the Postgres image. Without Docker the Database tests fail and are never skipped. Remove a
+  container by its name with `docker rm -f -v`, because without `-v` the volume the image made stays behind.
 - Each PR runs the free suites on GitHub, on Linux (`.github/workflows/checks.yml`): `dotnet test`, and
   `npm --prefix NpcForge.Web test` for the pages. They do not replace the runs on Windows, because only
   Windows checks the rule that a saves path names its drive. `global.json` keeps both on SDK 10.
-- `dotnet run --project NpcForge.AppHost` points the API at `NpcForge.Console/characters.json`,
-  which holds my saves, unless `NPCFORGE_CHARACTERS` is set. For any run of yours, set it to the
-  absolute path of a scratch file. The API refuses to start with no path or a relative one, and never
-  guesses one.
+- The API keeps its saves in the database its connection string `npcforge` names, and refuses to start
+  without one. The AppHost sets it. On its own, the API reads `ConnectionStrings__npcforge`.
 - The AppHost is paid once the forge page sends a scene, unless the API runs on the stand-in model.
-  For a free run, set `NPCFORGE_PROVIDER=stand-in`, `NPCFORGE_OFFLINE=1` and an absolute scratch
-  `NPCFORGE_CHARACTERS` before `dotnet run --project NpcForge.AppHost`. The AppHost's environment
-  passes through to the API, so all three reach it. `NPCFORGE_SEED=<n>` fixes the dice the same way.
-- The full suite takes about 25 s (24 to 25 s over five runs on 2026-11-10, once no test started a
-  server), and longer beside other work. A test that starts the console carries
-  `[Trait("Category", "Process")]`, or it hides in the fast part (`NpcForge.Tests/ConsoleProcess.cs`).
+  For a free run, set `NPCFORGE_PROVIDER=stand-in`, `NPCFORGE_OFFLINE=1` and `NPCFORGE_SCRATCH=1` before
+  `dotnet run --project NpcForge.AppHost`. The AppHost's environment passes through to the API, so the
+  first two reach it. `NPCFORGE_SCRATCH` is the AppHost's own: the database starts empty and goes with its
+  container. `NPCFORGE_SEED=<n>` fixes the dice.
+- To change a table, edit `NpcForge.Api/SiteDb.cs`, then in Git Bash run `dotnet tool restore` once and
+  `ConnectionStrings__npcforge=Host=unused dotnet ef migrations add <Name> --project NpcForge.Api`. It
+  reaches no database. The API applies a new migration when it next starts.
+- The full suite takes about 30 s (27 to 31 s over three runs on 2026-11-29, once the Database tests
+  started a container), and longer beside other work. A test that starts the console carries
+  `[Trait("Category", "Process")]`, and one that needs Postgres `[Trait("Category", "Database")]`, or it
+  hides in the fast part (`NpcForge.Tests/ConsoleProcess.cs`, `NpcForge.Tests/PostgresServer.cs`).
 - Run each check once, at the cheapest level that proves it. Most of epic 14's test time went to
   repeats of a result already shown.
   - Between edits, run the fast part, one test class (`--filter`), or one spec with
@@ -201,8 +209,8 @@ npm --prefix NpcForge.Web run screenshots          # free: rewrites docs/design/
 | --- | --- |
 | `README.md` | What NpcForge is, and why it is shaped this way |
 | `ROADMAP.md` | What's next, as epics, with a template for writing one |
-| `NpcForge.Api/` | The website's API: a minimal API over the core. It serves the saves, the interview, the roll and the save of a draft, and holds the stand-in model |
-| `NpcForge.AppHost/` | Aspire's AppHost. `dotnet run --project NpcForge.AppHost` starts the API and the pages |
+| `NpcForge.Api/` | The website's API: a minimal API over the core. It serves the saves, the interview, the roll and the save of a draft, and holds the database store and the stand-in model |
+| `NpcForge.AppHost/` | Aspire's AppHost. `dotnet run --project NpcForge.AppHost` starts the database, the API and the pages |
 | `NpcForge.Web/` | The website's pages: Vite, React, TypeScript and their Playwright tests. Both pages call the API for everything; `src/madeUp/` holds only the named states' data |
 | `docs/architecture.md` | How it fits together, and behaviour worth knowing |
 | `docs/decisions/` | ADRs. `INDEX.md` is the live list of every decision |
