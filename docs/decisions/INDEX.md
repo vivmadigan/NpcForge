@@ -60,7 +60,7 @@ Decision, Why, Consequences.
 - [ADR-018 The website's confirmation is the scene and a few sentences, written by the page from what the scene settled](ADR-018-website-confirmation-in-sentences.md) — accepted 2026-11-15; amends ADR-007, ADR-010 and ADR-017 for the website only; the epic that sends the entries, and what holds `BriefField` to the core, amended by ADR-019
 - [ADR-019 The website calls the core through `NpcForge.Api`, with shared adapters and an Aspire AppHost](ADR-019-the-website-calls-the-core-through-an-api.md) — accepted 2026-11-16; amends ADR-014, ADR-017 and ADR-018; the Aspire version in decision 9 amended by ADR-020; decisions 2 to 10 amended by ADR-021
 - [ADR-020 Aspire is pinned to 13.6.5, not the 13.4.2 the spike ran](ADR-020-aspire-pinned-to-13-6-5.md) — accepted 2026-11-18; amends ADR-019 decision 9
-- [ADR-021 Friends use the site on Azure, through one run that owns its cap and reports its steps](ADR-021-friends-use-the-site-on-azure.md) — accepted 2026-11-27; amends ADR-014, ADR-016, ADR-017 and ADR-019; its PR order, the count of saves and `WriterTools` taking the report amended 2026-11-29
+- [ADR-021 Friends use the site on Azure, through one run that owns its cap and reports its steps](ADR-021-friends-use-the-site-on-azure.md) — accepted 2026-11-27; amends ADR-014, ADR-016, ADR-017 and ADR-019; its PR order, the count of saves, `WriterTools` taking the report and EF Core as the database store's library amended 2026-11-29
 
 ADR-004 was reserved for the server layers by a plan that no longer exists, and was never written.
 Older records mention plan versions and `PLAN.md`; those are in git at commit `cd20b60`.

@@ -25,4 +25,7 @@ internal sealed class InMemoryCharacterStore : ICharacterStore
 
     // What a hand edit does to the file: the port has no delete, and a store must still number correctly after one.
     public void Remove(int number) => _saves.Remove(number);
+
+    // A save already held under a number the test picks. The port picks its own.
+    public void Put(int number, SavedCharacter character) => _saves[number] = character;
 }

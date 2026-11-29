@@ -3,7 +3,7 @@ import { savedList } from '../src/madeUp/saves';
 
 // Epic 13: a header on every page links to the saved characters. Both Playwright projects run each
 // test, so the link is found and used at phone and at desktop width. Other tests save to the same
-// copy of the saves file while these run, so the list is checked for the 16 seeded saves, each by its
+// database while these run, so the list is checked for the 16 seeded saves, each by its
 // number and name, and never by its length (ADR-019, "Consequences").
 const pages = [
   { name: 'the forge page', path: '/' },

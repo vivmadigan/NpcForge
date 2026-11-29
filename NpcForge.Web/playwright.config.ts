@@ -1,6 +1,3 @@
-import { randomUUID } from 'node:crypto';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 // ADR-017 decision 2, as ADR-019 decision 10 amends it: Chromium only, two widths, and the dev server
@@ -13,33 +10,37 @@ import { defineConfig, devices } from '@playwright/test';
 // profile are, so a server the owner has running is never the one under test (lesson 018).
 const apiPort = 5381;
 const pagesPort = 5382;
+const postgresPort = 5383;
 
-// A new file for each run, so one run never reads what another left. This line also runs in every
-// worker, where the value is never used: nothing here creates the file (tests/copySaves.mjs does).
-const savesFile = join(tmpdir(), `npcforge-playwright-saves-${randomUUID()}.json`);
+// The API's command starts it, globalSetup seeds it and globalTeardown removes it, so every run starts on the
+// seeded saves and reads nothing another run left.
+export const postgresContainer = 'npcforge-browser-tests';
 
 export default defineConfig({
   testDir: 'tests',
   // GitHub sets CI. A `test.only` left in a spec runs that test alone, so the pull request's check would
   // go green with every other test not run. While working, it stays allowed.
   forbidOnly: !!process.env.CI,
+  globalSetup: './tests/globalSetup.ts',
+  globalTeardown: './tests/globalTeardown.ts',
   webServer: [
     {
       name: 'API',
-      // The copy comes first and the API reads it. `dotnet run` builds the API, so a cold start waits for
-      // a restore and a compile, and the timeout allows for that. The API's store is the file, so a test
-      // that saves changes this copy and never the owner's characters.json.
+      // Postgres comes first, because the API does not start without it. `dotnet run` builds the API, so a
+      // cold start waits for a restore and a compile, and a machine's first run also pulls the Postgres image.
+      // The timeout allows for both. The database is this run's own, so a test that saves never reaches the
+      // owner's saves.
       //
       // The forge's routes call a model, and the API carries the console's UserSecretsId, so a run in
       // Development would find the owner's real key (ADR-019, decision 6). Two stops keep every test
       // free: the stand-in is the model (decision 7), and NPCFORGE_OFFLINE refuses a paid provider if
       // the first stop is ever lost. The seed fixes the dice, so each interview names the same
       // characters in the same order on every run.
-      command: `node tests/copySaves.mjs "${savesFile}" && dotnet run --project ../NpcForge.Api --no-launch-profile`,
+      command: `node tests/startPostgres.mjs ${postgresContainer} ${postgresPort} && dotnet run --project ../NpcForge.Api --no-launch-profile`,
       url: `http://localhost:${apiPort}/api/saves`,
       env: {
         ASPNETCORE_URLS: `http://localhost:${apiPort}`,
-        NPCFORGE_CHARACTERS: savesFile,
+        ConnectionStrings__npcforge: `Host=127.0.0.1;Port=${postgresPort};Username=postgres;Database=npcforge`,
         NPCFORGE_PROVIDER: 'stand-in',
         NPCFORGE_SEED: '14',
         NPCFORGE_OFFLINE: '1',

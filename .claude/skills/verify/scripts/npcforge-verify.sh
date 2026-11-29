@@ -123,6 +123,9 @@ cmd_doctor() {
 
   if v=$(dotnet --version 2>/dev/null); then ok "dotnet $v"; else fail "dotnet not found"; fi
 
+  # The Database tests, `api start` and `apphost start` each start a Postgres container.
+  if v=$(docker version --format '{{.Server.Version}}' 2>/dev/null); then ok "Docker $v"; else fail "Docker is not running"; fi
+
   # --no-build runs whatever is in bin/Debug, so a source newer than its dll means the run would
   # drive an old build. The API and the AppHost are here because `api start` and `apphost start`
   # run them with --no-build.
@@ -287,8 +290,8 @@ cmd_load() {
   cmd_run --split "${pre[@]+"${pre[@]}"}" "load-$1" -- --provider replay --recording "$fixture" --load "$1"
 }
 
-# dotnet test is free, with no network and no model. ReplayTests puts its own dead proxy on the child
-# it starts. Build first; --no-build runs the last build.
+# dotnet test is free, with no network and no model, and needs Docker. ReplayTests puts its own dead proxy
+# on the child it starts. Build first; --no-build runs the last build.
 cmd_test() {
   local dir name=test code
   local cmd=(dotnet test --no-build)
@@ -306,11 +309,12 @@ cmd_test() {
   return "$code"
 }
 
-# Servers. `api` is NpcForge.Api alone, on a port of its own. `apphost` is the AppHost, which starts
-# the API and the pages on the ports its launch profiles fix. A console run ends by itself and a
-# server does not, so stop is half the job. Start records the pid, and every process the tree has
-# held with its start time (process-tree.ps1). Stop ends only what those lines name, so it never
-# ends a process it did not start, and then checks that none of them, and no listener, is left.
+# Servers. `api` is NpcForge.Api alone, on a port and a Postgres container of its own. `apphost` is the
+# AppHost, which starts the database, the API and the pages on the ports its launch profiles fix. A console
+# run ends by itself and a server does not, so stop is half the job. Start records the pid, and every
+# process the tree has held with its start time (process-tree.ps1). Stop ends only what those lines name,
+# so it never ends a process it did not start, and then checks that none of them, no listener and no
+# database container is left.
 
 # The port a launch profile fixes: the first "KEY": "http://localhost:PORT" in the file.
 launch_port() {
@@ -329,8 +333,8 @@ tcp_listeners() {
 # The lines of tcp_listeners for the given ports.
 listeners() { tcp_listeners | awk -v ports=" $* " 'index(ports, " " $1 " ")'; }
 
-# The first port from 5400 that nothing listens on. Never 5173, 5180, 5381 or 5382, which are the
-# pages, the API's launch profile and the browser tests' two (lesson 018).
+# The first port from 5400 that nothing listens on. Never 5173, 5180 or 5381 to 5383, which are the
+# pages, the API's launch profile and the browser tests' three (lesson 018).
 free_port() {
   local held p
   held=$(tcp_listeners | cut -d' ' -f1)
@@ -359,6 +363,17 @@ remember() {
   printf '%s' "$found"
 }
 
+# Removes the container `api start` recorded. With -v, or the image's own volume stays behind.
+drop_postgres() {
+  [ ! -f "$1/api.postgres" ] || { docker rm -f -v "$(cat "$1/api.postgres")" > /dev/null 2>&1 && rm -f "$1/api.postgres"; }
+}
+
+# The containers a tree's DCP made, found by the pid DCP labels each with.
+tree_containers() {
+  docker ps -a --format '{{.Label "com.microsoft.developer.usvc-dev.creatorProcessId"}}	{{.Names}}' |
+    awk -F'\t' 'NR == FNR { if ($3 == "dcp.exe") ours[$1]; next } $1 in ours { print $2 }' "$1" -
+}
+
 members_line() { awk -F'\t' 'NF { printf "%s%s %s", sep, $1, $3; sep = ", " } END { if (!sep) printf "none" }' <<< "$1"; }
 has_pid()      { awk -F'\t' -v p="$2" '$1 == p { f = 1 } END { exit !f }' <<< "$1"; }
 
@@ -377,11 +392,18 @@ server_start() {
   case $seed in *[!0-9]*) die "--seed needs a whole number" ;; esac
   server_platform
 
-  local dir ports port key p held hpid
+  local dir ports port key p held hpid postgres postgres_port
   dir=$(rundir) || exit 64
   [ ! -f "$dir/$kind.pid" ] || die "$kind already started in $dir (pid $(tr -d '\r' < "$dir/$kind.pid")). Run: $kind stop"
 
   if [ "$kind" = api ]; then
+    # The database first, because the API does not start without it. The trap removes it if this script
+    # stops before the API is recorded; from then on it goes with the API, in server_stop.
+    trap "drop_postgres '$dir'" EXIT
+    postgres="npcforge-verify-$(basename "$dir")"
+    postgres_port=$(free_port) || die "no free port from 5400 to 5499"
+    printf '%s\n' "$postgres" > "$dir/api.postgres"
+    node NpcForge.Web/tests/startPostgres.mjs "$postgres" "$postgres_port" || die "cannot start a Postgres container"
     port=$(free_port) || die "no free port from 5400 to 5499"
     ports=$port
   else
@@ -402,24 +424,20 @@ server_start() {
     die "refused: port $p is held by pid $hpid ($(pid_name "$hpid")), which this run did not start. Another session's server, or the owner's. It is left alone: stop it yourself, or wait"
   fi
 
-  # The made-up saves, the file the browser tests' API starts from (playwright.config.ts), so the
-  # pages show the states their screenshots show. A copy in the run directory, never the owner's
-  # characters.json. Rows let a listing be compared with this file and nothing else: an empty start
-  # could not tell this file from a missing one.
-  cp NpcForge.Web/src/madeUp/saves.json "$dir/$kind.saves.json" || die "cannot copy the made-up saves"
-
   # The fences. The stand-in answers every model call, and NPCFORGE_OFFLINE refuses a paid provider
-  # if the stand-in is ever lost, as playwright.config.ts does. NPCFORGE_CHARACTERS is a full
-  # Windows path, which the API requires and the AppHost passes on. The API alone runs with
-  # --no-launch-profile, so it is Production and reads no user secrets.
-  local envs=(MSYS_NO_PATHCONV=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
-    NPCFORGE_CHARACTERS="$(cygpath -w "$dir/$kind.saves.json")" NPCFORGE_PROVIDER=stand-in NPCFORGE_OFFLINE=1)
+  # if the stand-in is ever lost, as playwright.config.ts does. Neither server can reach the owner's
+  # saves: the API is given the container's database, and NPCFORGE_SCRATCH keeps the AppHost off the
+  # owner's volume. The API alone runs with --no-launch-profile, so it is Production and reads no user
+  # secrets.
+  local envs=(MSYS_NO_PATHCONV=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 NPCFORGE_PROVIDER=stand-in NPCFORGE_OFFLINE=1)
   [ -z "$seed" ] || envs+=(NPCFORGE_SEED="$seed")
   local cmd
   if [ "$kind" = api ]; then
-    envs+=(ASPNETCORE_URLS="http://localhost:$port")
+    envs+=(ASPNETCORE_URLS="http://localhost:$port"
+      ConnectionStrings__npcforge="Host=127.0.0.1;Port=$postgres_port;Username=postgres;Database=npcforge")
     cmd=(dotnet run --project "$repo/NpcForge.Api" --no-build --no-launch-profile)
   else
+    envs+=(NPCFORGE_SCRATCH=1)
     cmd=(dotnet run --project "$repo/NpcForge.AppHost" --no-build)
   fi
 
@@ -439,6 +457,7 @@ server_start() {
     kill "$job" 2>/dev/null; rm -f "$dir/$kind.pid"
     die "pid $win is not the dotnet process this run started. Nothing was recorded or killed"
   fi
+  trap - EXIT
   printf '[verify] %s: started pid %s, log %s\n' "$kind" "$win" "$log"
 
   # A refused connection takes about two seconds on Windows, so 20 tries are up to a minute. curl
@@ -458,7 +477,18 @@ server_start() {
     exit 1
   fi
   printf '%s\n' "$url" > "$dir/$kind.url"
-  printf '[verify] %s ready after %s tries: %s (saves: %s)\n' "$kind" "$tries" "$url" "$dir/$kind.saves.json"
+  printf '[verify] %s ready after %s tries: %s\n' "$kind" "$tries" "$url"
+
+  # The saves the browser tests start from (globalSetup.ts), so the pages show the states their screenshots
+  # show. Rows let a listing be told from an empty database's.
+  if [ "$kind" = api ]; then
+    if ! node NpcForge.Web/tests/seedSaves.mjs "$postgres"; then
+      echo "FAIL: cannot seed $postgres"
+      server_stop "$kind" || true
+      exit 1
+    fi
+    printf '[verify] api saves: the made-up saves, in the container %s\n' "$postgres"
+  fi
 
   # The pages start once the API is healthy, on a port Aspire picks and Vite binds on [::1] alone.
   # Find it as the port the tree's node process listens on, and ask it for /api/saves: Vite
@@ -486,7 +516,7 @@ server_start() {
 }
 
 server_stop() {
-  local kind=$1 dir root known ports before left held i p pid why
+  local kind=$1 dir root known ports before left held i p pid why apphost containers=
   dir=$(rundir) || exit 64
   [ -f "$dir/$kind.pid" ] || { printf 'ok:   no %s recorded in %s, so nothing to stop\n' "$kind" "$dir"; return 0; }
   root=$(tr -d '\r' < "$dir/$kind.pid")
@@ -496,9 +526,18 @@ server_stop() {
 
   before=$(remember "$known" "")
   printf '[verify] %s stop: running before: %s\n' "$kind" "$(members_line "$before")"
-  # The whole tree of the root. For the AppHost that is the AppHost alone: it starts DCP detached,
-  # and DCP ends the dashboard, the API and Vite itself once it sees the AppHost gone.
-  if has_pid "$before" "$root"; then
+  # The AppHost's own process first. DCP ends the dashboard, the API and Vite, and removes the database's
+  # container, once it sees the AppHost gone, which takes a few seconds. Not its `dotnet run` first: that
+  # ends DCP with it, and the container stays.
+  left=$before
+  apphost=$(awk -F'\t' '$3 == "NpcForge.AppHost.exe" { print $1 }' <<< "$before")
+  if [ -n "$apphost" ]; then
+    printf '[verify] taskkill //PID %s //F\n' "$apphost"
+    taskkill //PID "$apphost" //F > /dev/null 2>&1
+    for i in $(seq 1 20); do left=$(remember "$known" ""); [ -n "$left" ] || break; sleep 1; done
+  fi
+  # The whole tree of the root, which for the API is all there is.
+  if has_pid "$left" "$root"; then
     printf '[verify] taskkill //PID %s //T //F\n' "$root"
     taskkill //PID "$root" //T //F > /dev/null 2>&1
   fi
@@ -513,12 +552,24 @@ server_stop() {
     left=$(remember "$known" "")
   fi
   held=$(listeners $ports)
+  # The database's container goes with its server: the API's by its recorded name, and the AppHost's, which
+  # its DCP has removed unless DCP was ended first.
+  if [ "$kind" = api ]; then
+    drop_postgres "$dir" || containers=$(cat "$dir/api.postgres")
+  else
+    containers=$(tree_containers "$known")
+    if [ -n "$containers" ]; then
+      printf '[verify] DCP left the container %s. Removing it\n' $containers
+      docker rm -f -v $containers > /dev/null 2>&1 && containers=
+    fi
+  fi
 
-  if [ -z "$left" ] && [ -z "$held" ]; then
+  if [ -z "$left" ] && [ -z "$held" ] && [ -z "$containers" ]; then
     rm -f "$dir/$kind.pid"
-    printf 'ok:   %s stopped. Running after: none. Nothing listens on %s\n' "$kind" "$ports"
+    printf 'ok:   %s stopped. Running after: none. Nothing listens on %s, and its database is gone\n' "$kind" "$ports"
     return 0
   fi
+  [ -z "$containers" ] || printf 'FAIL: cannot remove the container %s\n' $containers
   [ -z "$left" ] || printf 'FAIL: still running from the %s tree: %s\n' "$kind" "$(members_line "$left")"
   # A holder outside the recorded tree is not ours, so it is reported and never ended.
   while read -r p pid; do
@@ -530,11 +581,11 @@ server_stop() {
   return 1
 }
 
-# Everything an api or apphost call needs from the machine is Windows's: taskkill ends the tree,
-# cygpath gives the saves file its full Windows path, powershell.exe lists the tree.
+# Most of what an api or apphost call needs from the machine is Windows's: taskkill ends the tree,
+# cygpath and powershell.exe list it. Docker holds the database, and node starts and seeds it.
 server_platform() {
   local tool
-  for tool in taskkill cygpath powershell.exe curl; do
+  for tool in taskkill cygpath powershell.exe curl docker node; do
     command -v "$tool" > /dev/null 2>&1 || die "api and apphost need Git Bash on Windows, with $tool on PATH"
   done
 }

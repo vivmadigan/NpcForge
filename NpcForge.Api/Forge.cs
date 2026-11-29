@@ -17,7 +17,7 @@ public sealed record ModelChoice(string Provider, string Model, Func<IChatClient
 // The forge: every interview and every kept draft, in memory until the process stops (ADR-019,
 // decision 3). Nothing expires. The routes are thin and every rule of the interview, the roll and the
 // save is the core's, called as the console calls it.
-public sealed class Forge(ModelChoice model, int? seed, ICharacterStore store, ILogger<Forge> log)
+public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
 {
     // Made once and kept. PublicationOnly does not cache a factory that throws, so a key set after a
     // refusal is found on the next try without a restart.
@@ -198,41 +198,35 @@ public sealed class Forge(ModelChoice model, int? seed, ICharacterStore store, I
 
     private static SseItem<object> Failed(ProblemHttpResult problem) => new(problem.ProblemDetails, "failed");
 
-    // Keeps a draft in the saves. Only the first call saves: the rest get its number.
-    public async Task<IResult> SaveAsync(string id)
+    // Keeps a draft in the store the route hands in, which is the asking person's. Only the first call saves:
+    // the rest get its number.
+    public async Task<IResult> SaveAsync(string id, ICharacterStore store)
     {
         if (!_drafts.TryGetValue(id, out var kept))
             return Problems.Of(StatusCodes.Status404NotFound, "No such draft", "No draft with that id is held. A restart of the API forgets every draft.");
 
+        Task<int> saving;
+        lock (kept)
+        {
+            // Not cancelled with the request: the task is shared, and the first caller leaving must
+            // not cancel the save a second caller is waiting on.
+            saving = kept.Saving ??= CharacterRun.SaveAsync(store, kept.Draft, CancellationToken.None);
+        }
+
         try
         {
-            Task<int> saving;
+            return Results.Ok(new SavedAs(await saving));
+        }
+        catch
+        {
+            // A save that faulted is not the draft's save, so a retry, once the database answers again,
+            // can save it.
             lock (kept)
             {
-                // Not cancelled with the request: the task is shared, and the first caller leaving must
-                // not cancel the save a second caller is waiting on.
-                saving = kept.Saving ??= CharacterRun.SaveAsync(store, kept.Draft, CancellationToken.None);
+                if (ReferenceEquals(kept.Saving, saving))
+                    kept.Saving = null;
             }
-
-            try
-            {
-                return Results.Ok(new SavedAs(await saving));
-            }
-            catch
-            {
-                // A save that faulted is not the draft's save, so a retry, after the owner mends the file,
-                // can try again.
-                lock (kept)
-                {
-                    if (ReferenceEquals(kept.Saving, saving))
-                        kept.Saving = null;
-                }
-                throw;
-            }
-        }
-        catch (InvalidDataException fault)
-        {
-            return Problems.Unreadable(fault);
+            throw;
         }
     }
 

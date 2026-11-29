@@ -4,7 +4,7 @@ import { contrastFindings } from './contrast';
 import { answers, confirmation, sceneBox, standInSheet, toConfirmation } from './forge';
 
 // Epic 14's flow, on the real dice and the stand-in model: every step calls NpcForge.Api, and the save
-// lands in the tests' copy of the saves file. Tests run in parallel on that one copy, so a test checks
+// lands in the run's own database. Tests run in parallel on that one database, so a test checks
 // the save it made, by the number the page shows, and never a total (ADR-019, "Consequences").
 
 // Markdown's own marks are not letters or digits, so two lists are equal only when every word is on

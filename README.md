@@ -66,7 +66,8 @@ price** (coin, a favour, a problem solved first). Three different scenes at the 
 
 ## Run it
 
-Needs the .NET 10 SDK and an OpenAI or Anthropic API key.
+Needs the .NET 10 SDK and an OpenAI or Anthropic API key. `dotnet test` and the website also need Docker
+running.
 
 ```
 dotnet user-secrets set "OpenAI:ApiKey" "<your key>" --project NpcForge.Console
@@ -107,7 +108,7 @@ describe a scene, the interview asks only for a missing place or role, the dice 
 namer names the character inside its dice, and a writer writes a sheet that opens with a passage to
 read to your players. Then you save it, roll again for the same scene, or leave.
 `dotnet run --project NpcForge.AppHost` starts the website; the console's `--list` and `--load` open
-any save for free, and `--lab` compares writers side by side or blind. A recorded run replays the
+any of its own saves for free, and `--lab` compares writers side by side or blind. A recorded run replays the
 whole app in the free tests, so a change can be checked without paying.
 
 Next: logins, a database and a spending cap so friends can use it, then editing a saved character.

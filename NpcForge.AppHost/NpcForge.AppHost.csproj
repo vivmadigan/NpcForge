@@ -11,14 +11,18 @@
          no audit warning, and the audit stays on (ADR-020). -->
     <AspireUseCliBundle>false</AspireUseCliBundle>
     <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
+    <!-- Where Aspire keeps the password it makes up for the local database, so the next start can open the
+         same volume. An id of its own, never the console's, whose file holds the owner's model keys. -->
+    <UserSecretsId>0fec017d-4ed1-47b9-a314-f5ddd1fbad24</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- Pinned to 13.6.5, which the SDK above also names, so the two move together. Not 13.4.2, the version
          ADR-019's spike ran: its dashboard package has a critical audit advisory (GHSA-4g86-54fm-h9h8) and
          its host packages a high one (GHSA-f7vh-h5g3-7jrh), and 13.6.5 has none (ADR-020). AddViteApp is in
-         this package. -->
+         the first package, and the database (ADR-021, decision 2) in the second. -->
     <PackageReference Include="Aspire.Hosting.JavaScript" Version="13.6.5" />
+    <PackageReference Include="Aspire.Hosting.Azure.PostgreSQL" Version="13.6.5" />
   </ItemGroup>
 
   <ItemGroup>
