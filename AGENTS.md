@@ -165,6 +165,8 @@ npm --prefix NpcForge.Web run screenshots          # free: rewrites docs/design/
   `src/madeUp/saves.json`, and starts its own dev server. It reuses no server already running, so
   it fails if something holds its ports (5381 and 5382). Its first run waits for a cold .NET build.
   `dotnet test` still never starts Node.
+- Each PR runs the free suites on GitHub, on Linux (`.github/workflows/checks.yml`): `dotnet test`, and
+  `npm --prefix NpcForge.Web test` for the pages. `global.json` keeps both on SDK 10.
 - `dotnet run --project NpcForge.AppHost` points the API at `NpcForge.Console/characters.json`,
   which holds my saves, unless `NPCFORGE_CHARACTERS` is set. For any run of yours, set it to the
   absolute path of a scratch file. The API refuses to start with no path or a relative one, and never
@@ -206,4 +208,5 @@ npm --prefix NpcForge.Web run screenshots          # free: rewrites docs/design/
 | `docs/design/` | The website's sketch, a screenshot of each page state, and what the pages need from an API |
 | `docs/pstack.md` | How to use the pstack workflow plugin in this repo |
 | `.agents/playbooks/` | NpcForge's changes to pstack's playbooks |
+| `.github/workflows/` | What GitHub runs on each PR: the free .NET suite and the pages' suite, on Linux |
 | `.claude/skills/verify/` | How an agent drives the app and proves a change, for free |
