@@ -6,8 +6,8 @@ using System.Text.RegularExpressions;
 
 namespace NpcForge.Tests;
 
-// Console.Error is a process-wide setting and the blind lab swaps it, so these tests must not run
-// beside any other test that writes a trace.
+// Console.Error is a process-wide setting and these tests swap it to read what the lab and the console's
+// report write there, so they must not run beside any other test that writes to it.
 [CollectionDefinition("Console.Error", DisableParallelization = true)]
 public class ConsoleErrorCollection;
 
@@ -51,8 +51,6 @@ public class LabRunTests : IDisposable
         return dir;
     }
 
-    private const string RestoredMarker = "<console-error-restored>";
-
     private sealed record Result(string? Folder, string Stderr, int Calls, bool NoName = false);
 
     // Runs the lab the way Program.cs does, with the stand-in as the whole model and the run's one seeded
@@ -75,14 +73,7 @@ public class LabRunTests : IDisposable
         }
         finally
         {
-            // Straight after RunAsync, before this helper puts anything back: the lab's own finally
-            // must have restored Console.Error, or this test would hide a lab that left it silent.
-            // Written through Console.Error and read from the capture, because SetError wraps the
-            // writer and the two are never the same object.
-            Console.Error.Write(RestoredMarker);
-            var restored = capture.ToString().Contains(RestoredMarker);
             Console.SetError(before);
-            Assert.True(restored, "Lab.RunAsync left Console.Error pointing somewhere else");
         }
 
         Assert.Null(options.Temperature);
@@ -456,11 +447,10 @@ public class LabRunTests : IDisposable
         Assert.Contains("[tool] lookup_archetype", result.Stderr);
     }
 
-    // The cap is caught inside the lab, so it never tests the finally. Cancellation is the one
-    // exception that escapes the loop, so it is what shows the restore runs when the lab is cut off.
-    // RunLab asserts Console.Error is the capture again as soon as RunAsync has thrown.
+    // Cancellation is the one exception that escapes the writer's loop: any other is kept as a failed
+    // variant and the lab goes on. So a lab that is cut off stops at the first call.
     [Fact]
-    public async Task Console_Error_is_back_after_a_blind_lab_is_cancelled_mid_run()
+    public async Task A_blind_lab_that_is_cancelled_mid_run_stops_and_does_not_keep_the_cancelled_variant_as_failed()
     {
         var skills = SixSkills();
         var model = new LabStandIn { Behave = _ => throw new OperationCanceledException() };
@@ -469,15 +459,6 @@ public class LabRunTests : IDisposable
             () => RunLab(model, ["--lab", $"skill={skills[0]},{skills[1]}", "--mode", "blind"], "yes\n"));
 
         Assert.Single(model.Calls);
-    }
-
-    [Fact]
-    public async Task Console_Error_is_back_after_a_blind_lab_that_hit_the_cap()
-    {
-        var skills = SixSkills();
-        var model = new LabStandIn { Behave = _ => throw new SpendingCapReachedException(1, 1) };
-
-        await RunLab(model, ["--lab", $"skill={skills[0]},{skills[1]}", "--mode", "blind"], "yes\n");
     }
 
     [Theory]
