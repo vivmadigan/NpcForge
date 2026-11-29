@@ -6,7 +6,7 @@ namespace NpcForge;
 // The scene interview (ADR-007): greet the GM, read the scene in one go, let a model record what the
 // scene says through record_answer, show every field with its label and words, and hand back the
 // scene and roll_character's arguments only after the GM types yes. It never rolls. It holds no dice and
-// no store, so it cannot roll, save or load: that is Program.cs's job, after the yes.
+// no store, so it cannot roll, save or load: that is CharacterRun's job, after the yes.
 public static class SceneInterview
 {
     public const string Greeting =
@@ -16,8 +16,8 @@ public static class SceneInterview
     public const string Question = "Roll this character? Type yes to roll it. Anything else stops without rolling.";
 
     // Returns the Ask after a "yes": the scene as the GM typed it, for the writer (ADR-008), and the
-    // arguments for roll_character. The scene never goes to the roll. Null after anything else, end of
-    // input included, so a pipe with nothing left in it can never roll.
+    // arguments for roll_character. Null after anything else, end of input included, so a pipe with
+    // nothing left in it can never roll.
     public static async Task<Ask?> RunAsync(
         IChatClient client,
         ChatOptions options,

@@ -3,8 +3,8 @@ using Microsoft.Extensions.AI;
 namespace NpcForge;
 
 // What stays across a roll again: the arguments the roll is made with (from the flags or from the
-// GM's scene) and the scene the writer is sent. Scene is null for a run with answer flags, which has
-// none.
+// GM's scene) and the scene the writer is sent. The scene never goes to the roll. Scene is null for a run
+// with answer flags, which has none.
 public sealed record Ask(Dictionary<string, object?> RollArguments, string? Scene);
 
 // One roll's result: the brief as the dice settled it, typed, and the name and text written from it. A
@@ -23,7 +23,6 @@ public sealed class CharacterRun
     private readonly Dice _dice;
     private readonly string _provider;
     private readonly IRunReport _report;
-    private readonly IToolSource _writerTools;
 
     public CharacterRun(IChatClient model, string provider, string modelId, int? seed, IRunReport report)
     {
@@ -33,7 +32,6 @@ public sealed class CharacterRun
         _options = ModelOptions.New(modelId);
         _provider = provider;
         _report = report;
-        _writerTools = WriterTools(report);
 
         // The dice: one Dice for the whole run, seeded by the seed or random. Every roll in the run casts
         // from it, each roll again included, so under a seed the next roll takes the next dice and a run
@@ -104,7 +102,7 @@ public sealed class CharacterRun
                 _report.Trace($"[app] scene sent ({ask.Scene.Length} chars)");
 
             var written = await ChatAgent.WriteAsync(
-                _cap, _options, _writerTools, new WriterInput(briefJson, ask.Scene, WriterInput.DefaultSkillDir), _report, ct);
+                _cap, _options, WriterTools(_report), new WriterInput(briefJson, ask.Scene, WriterInput.DefaultSkillDir), _report, ct);
             return new Rolled.Written(new Draft(brief, written));
         }
         catch (NoNameException ex)

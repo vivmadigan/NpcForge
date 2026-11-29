@@ -8,9 +8,11 @@
   lock). "PR n" elsewhere in this record means row n. The owner had 19 saves on that day, not 16, so
   decision 5's copy takes every save the file then holds, in number order. Amended 2026-11-29, when
   rows 3 and 4 were built: `CharacterRun.WriterTools` became `WriterTools(IRunReport report)`, because
-  its tool traces, where decision 7 said "unchanged". `IRunReport` has only `Trace` until row 8, and
-  `Step` and `RunStep` arrive with it, their first reader. In Consequences, "no longer holds after
-  PR 3" means row 4.
+  its tool traces, where decision 7 said "unchanged". `SceneInterview.RunAsync` returns an `Ask?`,
+  because the record it returned held the same two values. The core's ban is on all of
+  `System.Console`, not on `Console.Error` alone. `IRunReport` has only `Trace` until row 8, and `Step`
+  and `RunStep` arrive with it, their first reader. In Consequences, "no longer holds after PR 3" means
+  row 4.
 - **Date:** 2026-11-27
 - **Supersedes:** no record whole. It amends ADR-014 (decisions 3, 4 and 7, and three
   consequences), ADR-016 (decision 4), ADR-017 (decisions 2 and 3) and ADR-019 (decisions 2 to 10,
