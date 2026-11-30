@@ -1,8 +1,9 @@
 // ADR-017 decision 3: the one place a page gets data. Every function here calls one route of
 // NpcForge.Api through the dev server's /api proxy (vite.config.ts), and returns the API's answer
 // alone (ADR-019, decisions 3 and 8). Outcomes are returned; every fault, or no answer at all, throws
-// the one ApiError, which each page shows in its failure state (decision 4). No page imports the
-// made-up data, which only the named states hold.
+// the one ApiError, which each page shows in its failure state (decision 4). A visitor the API shuts out
+// gets the door in place of the page (ADR-021 decision 3). No page imports the made-up data, which only
+// the named states hold.
 
 // A page passes an id back and never reads it.
 export type InterviewId = string;
@@ -67,6 +68,16 @@ export class ApiError extends Error {
   }
 }
 
+// Why the API answers a visitor nothing (ADR-021 decision 3): nobody is signed in, or the person who is
+// signed in is not on the invite list. `reason` is the API's own line, which names their address.
+export type ShutOut = { kind: 'signed-out' } | { kind: 'not-invited'; reason: string };
+
+// One listener, main.tsx, which shows the door in place of whatever page is open.
+let tellShutOut: (why: ShutOut) => void = () => {};
+export function onShutOut(tell: (why: ShutOut) => void): void {
+  tellShutOut = tell;
+}
+
 // The API's faults are problem details, and the answer of anything in front of it, such as the dev
 // server's proxy when nothing listens behind it, may have no JSON body at all. A roll's fault may also
 // arrive as an event, and goes through here too, so the page shows the same words for both (ADR-021
@@ -87,7 +98,12 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
     throw noAnswer();
   }
   if (!response.ok) {
-    throw faultOf(response.status, response.statusText, await response.json().catch(() => null));
+    const fault = faultOf(response.status, response.statusText, await response.json().catch(() => null));
+    // The one place that reads these two, so any call from any page leads to the door and no page knows of
+    // it. The call still throws, as it does for any fault, so a page has one way for a call to end badly.
+    if (fault.status === 401) tellShutOut({ kind: 'signed-out' });
+    if (fault.status === 403) tellShutOut({ kind: 'not-invited', reason: fault.message });
+    throw fault;
   }
   return response;
 }

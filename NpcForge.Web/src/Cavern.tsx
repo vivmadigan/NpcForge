@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { forge, paint } from './Sprite';
 
 // The cavern behind the page: dark rock at the top that falls to a lava glow, drawn on a canvas at
@@ -159,10 +159,13 @@ function draw(canvas: HTMLCanvasElement, width: number, height: number) {
   ctx.putImageData(img, 0, 0);
 }
 
-// Drawn again whenever the page changes size, which a font loading or a new step does.
+// Drawn again whenever the page changes size, which a font loading or a new step does. A layout effect,
+// because React cleans one up as it removes the canvas. The door can take a page's place between a resize
+// and its frame, and a plain effect is cleaned up later, so the frame would draw on a canvas with no size
+// and throw.
 export function Cavern() {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const cv = canvas.current!;
     const cave = cv.parentElement!;
     let queued = 0;
