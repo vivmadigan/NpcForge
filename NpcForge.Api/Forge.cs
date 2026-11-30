@@ -8,12 +8,6 @@ using Microsoft.Extensions.AI;
 
 namespace NpcForge.Api;
 
-// The model the API calls: which provider and model, and how to make the client behind them. A record
-// registered in DI, so a test can put its own client under the forge without a setting (ADR-019,
-// decision 10). `Create` is called at the first model call and never at start-up, so the saved page
-// works with no key, as the console's --list does (decision 3).
-public sealed record ModelChoice(string Provider, string Model, Func<IChatClient> Create);
-
 // The forge: every interview and every kept draft, in memory until the process stops (ADR-019,
 // decision 3). Nothing expires. The routes are thin and every rule of the interview, the roll and the
 // save is the core's, called as the console calls it.

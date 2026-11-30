@@ -405,27 +405,24 @@ public class ForgeApiTests
         Assert.Equal(Asked[1].Name, Text(next, "field"));
     }
 
-    // ADR-019, decision 4: the offline stop answers 503 with ModelClients' own message. The second stop is
-    // that the API sees no key: Production loads no user secrets, and the test checks that no environment
-    // variable hands it one before it sends anything. So if the offline stop were not passed through, the
-    // answer would be the missing key's message and this would fail for free: nothing paid is reached.
+    // A model that cannot be built, as with a missing key or the offline stop, which ModelChoiceTests reads off
+    // the settings.
+    private const string NoModel = "no model can be built";
+
+    private static ApiHost WithNoModel() => new(builder => builder.ConfigureTestServices(services =>
+        services.AddSingleton(new ModelChoice("stand-in", Model, () => throw new InvalidOperationException(NoModel)))));
+
+    // ADR-019, decision 4: the answer is a 503 with the refusal's own message.
     [Fact]
-    public async Task A_provider_the_offline_stop_refuses_is_a_503_problem_with_the_stops_message()
+    public async Task A_model_that_cannot_be_built_is_a_503_problem_with_the_refusals_message()
     {
-        using var api = new ApiHost(builder =>
-        {
-            builder.UseSetting(ForgeSettings.Provider, "openai");
-            builder.UseSetting(ModelClients.OfflineVariable, "1");
-        });
-        Assert.Null(api.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["OpenAI:ApiKey"]);
-        var expected = Assert.Throws<InvalidOperationException>(
-            () => ModelClients.Create("openai", Model, new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), offline: true)).Message;
+        using var api = WithNoModel();
 
         var response = await api.CreateClient().PostAsJsonAsync("/api/interviews", new { scene = Scene });
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(expected, (await Body(response)).GetProperty("detail").GetString());
+        Assert.Equal(NoModel, (await Body(response)).GetProperty("detail").GetString());
     }
 
     // ADR-019, decision 3: the key is read at the first model call, so the saved page works with a model
@@ -433,11 +430,7 @@ public class ForgeApiTests
     [Fact]
     public async Task The_saved_page_still_works_when_the_model_cannot_be_built()
     {
-        using var api = new ApiHost(builder =>
-        {
-            builder.UseSetting(ForgeSettings.Provider, "openai");
-            builder.UseSetting(ModelClients.OfflineVariable, "1");
-        });
+        using var api = WithNoModel();
 
         var response = await api.CreateClient().GetAsync("/api/saves");
 
@@ -460,20 +453,6 @@ public class ForgeApiTests
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
         Assert.Equal("question", Text(step, "kind"));
-    }
-
-    // A provider the API cannot build stops it at start-up, as a missing tone file does, and not at the
-    // first interview as a bare 500. Replay is the console's and needs a recording the API never has.
-    [Theory]
-    [InlineData("replay")]
-    [InlineData("stand_in")]
-    public void A_provider_the_API_cannot_build_stops_it_at_start_up(string provider)
-    {
-        using var api = new ApiHost(builder => builder.UseSetting(ForgeSettings.Provider, provider));
-
-        var refused = Assert.Throws<InvalidOperationException>(() => api.CreateClient());
-
-        Assert.Contains(ForgeSettings.Provider, refused.Message);
     }
 
     // ADR-021, decisions 8 and 9: each step is read while the model call it names is still held, so the
