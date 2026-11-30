@@ -17,8 +17,11 @@ public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
     // refusal is found on the next try without a restart.
     private readonly Lazy<IChatClient> _client = new(model.Create, LazyThreadSafetyMode.PublicationOnly);
 
-    private readonly ConcurrentDictionary<string, Interview> _interviews = new();
-    private readonly ConcurrentDictionary<string, KeptDraft> _drafts = new();
+    // An interview and a draft belong to the person who started them (ADR-021, decision 3). The key is the rule,
+    // as in the saves table: nothing is looked up without a person, so there is no filter to forget, and somebody
+    // else's id is the 404 an unknown one gets.
+    private readonly ConcurrentDictionary<(string Person, string Id), Interview> _interviews = new();
+    private readonly ConcurrentDictionary<(string Person, string Id), KeptDraft> _drafts = new();
 
     // One interview. Its run, with the cap and dice inside it, lives and dies with it, so a roll again
     // takes the next dice and draws on the same allowance, as in the console (ADR-013, decision 3). The
@@ -42,7 +45,7 @@ public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
     }
 
     // The scene in one go: the model's turns over it, then the first step.
-    public async Task<IResult> StartAsync(string? scene, CancellationToken ct)
+    public async Task<IResult> StartAsync(Person person, string? scene, CancellationToken ct)
     {
         // Trimmed as the console trims what the GM types, and a blank one is no scene.
         scene = scene?.Trim();
@@ -69,7 +72,7 @@ public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
         switch (await run.ReadAsync(scene, ct))
         {
             case Read.Drafted drafted:
-                _interviews[id] = new Interview(run, report, drafted.Draft);
+                _interviews[(person.Id, id)] = new Interview(run, report, drafted.Draft);
                 return StepOf(id, drafted.Draft);
             case Read.Stopped stopped:
                 return Results.Ok(new StoppedStep(stopped.Message));
@@ -79,9 +82,9 @@ public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
     }
 
     // The GM's reply to the open question. Answering calls no model.
-    public async Task<IResult> AnswerAsync(string id, string? text, CancellationToken ct)
+    public async Task<IResult> AnswerAsync(Person person, string id, string? text, CancellationToken ct)
     {
-        if (!_interviews.TryGetValue(id, out var interview))
+        if (!_interviews.TryGetValue((person.Id, id), out var interview))
             return NoInterview(id);
 
         await interview.Gate.WaitAsync(ct);
@@ -101,9 +104,9 @@ public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
     // The GM's yes: roll, name and write, as the console's loop does. A second call on one interview is
     // a roll again, and takes the interview's next dice. The answer is a stream of events, and a fault found
     // here, before the first of them, keeps its status (ADR-021, decision 8).
-    public async Task<IResult> RollAsync(string id, CancellationToken ct)
+    public async Task<IResult> RollAsync(Person person, string id, CancellationToken ct)
     {
-        if (!_interviews.TryGetValue(id, out var interview))
+        if (!_interviews.TryGetValue((person.Id, id), out var interview))
             return NoInterview(id);
 
         // The gate is let go between this and the roll, which takes it again for as long as it runs. A
@@ -125,14 +128,14 @@ public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
             interview.Gate.Release();
         }
 
-        return TypedResults.ServerSentEvents(RollEvents(interview, ask, ct));
+        return TypedResults.ServerSentEvents(RollEvents(person, interview, ask, ct));
     }
 
     // One roll as its events: a `step` as each step begins, then one `result` or one `failed`. The gate is
     // let go only once the roll has unwound, so no late step of a roll whose reader left reaches the next
     // roll, and the two never share the run's dice.
     internal async IAsyncEnumerable<SseItem<object>> RollEvents(
-        Interview interview, Ask ask, [EnumeratorCancellation] CancellationToken ct)
+        Person person, Interview interview, Ask ask, [EnumeratorCancellation] CancellationToken ct)
     {
         await interview.Gate.WaitAsync(ct);
         try
@@ -140,7 +143,7 @@ public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
             var events = Channel.CreateUnbounded<SseItem<object>>();
             interview.Report.OnStep = step => events.Writer.TryWrite(new SseItem<object>(RollStep.Of(step), "step"));
 
-            var roll = RollInto(events.Writer, interview, ask, ct);
+            var roll = RollInto(events.Writer, person, interview, ask, ct);
             try
             {
                 // Not cancelled with the request: the roll is, and it ends the channel when it stops.
@@ -159,13 +162,14 @@ public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
     }
 
     // Runs the roll and writes its last event. A fault by now is past the first event, so it is an event too.
-    private async Task RollInto(ChannelWriter<SseItem<object>> events, Interview interview, Ask ask, CancellationToken ct)
+    private async Task RollInto(
+        ChannelWriter<SseItem<object>> events, Person person, Interview interview, Ask ask, CancellationToken ct)
     {
         try
         {
             events.TryWrite(await interview.Run.RollAndWriteAsync(ask, ct) switch
             {
-                Rolled.Written written => Result(Kept(written.Draft)),
+                Rolled.Written written => Result(Kept(person, written.Draft)),
                 // No name followed the dice, so the writer was never called: nothing is written to keep.
                 Rolled.NoName noName => Result(new NoNameRun(noName.Message)),
                 Rolled.Refused refused => Failed(Problems.Of(StatusCodes.Status422UnprocessableEntity, "The dice refused the roll", refused.Reason)),
@@ -194,9 +198,9 @@ public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
 
     // Keeps a draft in the store the route hands in, which is the asking person's. Only the first call saves:
     // the rest get its number.
-    public async Task<IResult> SaveAsync(string id, ICharacterStore store)
+    public async Task<IResult> SaveAsync(Person person, string id, ICharacterStore store)
     {
-        if (!_drafts.TryGetValue(id, out var kept))
+        if (!_drafts.TryGetValue((person.Id, id), out var kept))
             return Problems.Of(StatusCodes.Status404NotFound, "No such draft", "No draft with that id is held. A restart of the API forgets every draft.");
 
         Task<int> saving;
@@ -231,10 +235,10 @@ public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
             : Results.Ok(new ConfirmStep(id, [.. draft.Settled().Select(line => new ConfirmEntry(line.Field.Name, line.Value))]));
 
     // A written draft is held under a new id, which a save is made from.
-    private WrittenRun Kept(Draft draft)
+    private WrittenRun Kept(Person person, Draft draft)
     {
         var id = NewId();
-        _drafts[id] = new KeptDraft(draft);
+        _drafts[(person.Id, id)] = new KeptDraft(draft);
         return new WrittenRun(id, draft.Written.Name.Full, draft.Written.Text);
     }
 

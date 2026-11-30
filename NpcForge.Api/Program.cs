@@ -133,12 +133,16 @@ app.MapGet("/api/saves/{number:int}", async (int number, ICharacterStore store, 
         : Problems.Of(StatusCodes.Status404NotFound, "No such save", $"No save numbered {number}."));
 
 // The forge's four routes. Each only hands its arguments to Forge, which holds every rule.
-app.MapPost("/api/interviews", (SceneBody body, Forge forge, CancellationToken ct) => forge.StartAsync(body.Scene, ct));
+app.MapPost("/api/interviews", (SceneBody body, Person person, Forge forge, CancellationToken ct) =>
+    forge.StartAsync(person, body.Scene, ct));
 
-app.MapPost("/api/interviews/{id}/answers", (string id, AnswerBody body, Forge forge, CancellationToken ct) => forge.AnswerAsync(id, body.Text, ct));
+app.MapPost("/api/interviews/{id}/answers", (string id, AnswerBody body, Person person, Forge forge, CancellationToken ct) =>
+    forge.AnswerAsync(person, id, body.Text, ct));
 
-app.MapPost("/api/interviews/{id}/characters", (string id, Forge forge, CancellationToken ct) => forge.RollAsync(id, ct));
+app.MapPost("/api/interviews/{id}/characters", (string id, Person person, Forge forge, CancellationToken ct) =>
+    forge.RollAsync(person, id, ct));
 
-app.MapPut("/api/drafts/{id}/save", (string id, Forge forge, ICharacterStore store) => forge.SaveAsync(id, store));
+app.MapPut("/api/drafts/{id}/save", (string id, Person person, Forge forge, ICharacterStore store) =>
+    forge.SaveAsync(person, id, store));
 
 app.Run();

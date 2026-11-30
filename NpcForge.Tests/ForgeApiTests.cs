@@ -357,6 +357,43 @@ public class ForgeApiTests
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
+    // ADR-021, decision 3: an interview and a draft belong to the person who started them. To anyone else each
+    // is the 404 that an id nobody holds gets, in the same words. The control of each 404 is the same call from
+    // the person it belongs to.
+    [Theory]
+    [InlineData("local", "friend")]
+    [InlineData("friend", "local")]
+    public async Task An_interview_and_a_draft_are_unknown_ids_to_anyone_but_the_person_who_started_them(string starts, string asks)
+    {
+        using var api = new ApiHost();
+        var owner = await api.SignedInAsync(starts);
+        var other = await api.SignedInAsync(asks);
+        var interview = Text(await Start(owner), "interview")!;
+
+        await IsUnknown(id => other.PostAsJsonAsync($"/api/interviews/{id}/answers", new { text = "an inn" }), interview);
+        var next = await Ok(await owner.PostAsJsonAsync($"/api/interviews/{interview}/answers", new { text = "an inn" }));
+        Assert.Equal(Asked[1].Name, Text(next, "field"));
+        await AnswerEverything(owner, next);
+
+        await IsUnknown(id => other.PostAsync($"/api/interviews/{id}/characters", null), interview);
+        var written = await Roll(owner, interview);
+        Assert.Equal("written", Text(written, "kind"));
+        var draft = Text(written, "draft")!;
+
+        await IsUnknown(id => other.PutAsync($"/api/drafts/{id}/save", null), draft);
+        Assert.Empty(await api.SavesOf(asks).ListAsync(CancellationToken.None));
+        await Ok(await owner.PutAsync($"/api/drafts/{draft}/save", null));
+        Assert.Single(await api.SavesOf(starts).ListAsync(CancellationToken.None));
+
+        static async Task IsUnknown(Func<string, Task<HttpResponseMessage>> ask, string held)
+        {
+            var somebodys = await ask(held);
+            Assert.Equal(HttpStatusCode.NotFound, somebodys.StatusCode);
+            var nobodys = await ask("nope");
+            Assert.Equal(await nobodys.Content.ReadAsStringAsync(), (await somebodys.Content.ReadAsStringAsync()).Replace(held, "nope"));
+        }
+    }
+
     [Theory]
     [InlineData("""{ "scene": "" }""")]
     [InlineData("""{ "scene": "   " }""")]
@@ -516,6 +553,9 @@ public class ForgeApiTests
         Assert.Equal("written", Text(await Roll(client, interview), "kind"));
     }
 
+    // Whoever asks for what no request can be made to reach.
+    private static readonly Person Anyone = new("local", "local@example.com");
+
     // A forge, and an interview of the real run and the real dice, for what no request can be made to reach.
     private static async Task<(Forge, Forge.Interview)> OffTheWire(IChatClient model)
     {
@@ -535,7 +575,7 @@ public class ForgeApiTests
         var noArguments = new Dictionary<string, object?>();
         var reason = Assert.Throws<RollRefusedException>(() => new Dice(Seed).Roll(noArguments)).Reason;
 
-        var events = await forge.RollEvents(interview, new Ask(noArguments, null), CancellationToken.None).ToListAsync();
+        var events = await forge.RollEvents(Anyone, interview, new Ask(noArguments, null), CancellationToken.None).ToListAsync();
 
         Assert.Equal(["step", "failed"], events.Select(item => item.EventType));
         Assert.Equal(new RollStep("rolling"), events[0].Data);
@@ -556,11 +596,11 @@ public class ForgeApiTests
         var ask = new Ask(interview.Draft.RollArguments(), interview.Draft.Scene);
         static string Heard(SseItem<object> item) => item.Data is RollStep step ? step.Step : item.EventType;
         model.Holding = true;
-        var first = forge.RollEvents(interview, ask, CancellationToken.None).ToListAsync().AsTask();
+        var first = forge.RollEvents(Anyone, interview, ask, CancellationToken.None).ToListAsync().AsTask();
         await model.NextAsync();                            // the namer's call
 
         // Runs as far as the gate before it returns, so nothing here waits for it to get there.
-        var second = forge.RollEvents(interview, ask, CancellationToken.None).GetAsyncEnumerator();
+        var second = forge.RollEvents(Anyone, interview, ask, CancellationToken.None).GetAsyncEnumerator();
         var began = second.MoveNextAsync().AsTask();
         Assert.False(began.IsCompleted, "The second roll began before the first had ended.");
         model.LetGo();
