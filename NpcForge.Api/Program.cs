@@ -2,6 +2,7 @@ using System.Diagnostics;                           // UnreachableException
 using Microsoft.AspNetCore.Authentication;          // SignOutAsync
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;           // AuthorizationPolicyBuilder
+using Microsoft.AspNetCore.DataProtection;          // SetApplicationName
 using Microsoft.EntityFrameworkCore;
 using NpcForge;
 using NpcForge.Api;
@@ -18,6 +19,10 @@ if (string.IsNullOrWhiteSpace(database))
 
 // No retrying execution strategy: a save whose commit's answer was lost would be sent again and kept twice.
 builder.Services.AddDbContextFactory<SiteDb>(options => options.UseNpgsql(database));
+
+// Before AddDataProtection and AddAuthentication, because either brings a hosted service that loads the cookie's
+// keys. Hosted services start in the order they are registered, and in the other order the load asks a new
+// database for the keys before their table is there, and logs errors.
 builder.Services.AddHostedService<SiteDbMigration>();
 
 // EF's SQL lines are off, so the interviews' lines stay readable, and off at Error too: on a first start EF
@@ -50,6 +55,11 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration[ForgeSettings.ContainerApp]
     throw new InvalidOperationException(
         $"{ForgeSettings.ContainerApp} is set, so this is Azure Container Apps, where the stand-in sign-in and the stand-in "
         + "model never run.");
+
+// The keys that protect the cookie are in the database, so a restart signs nobody out (ADR-021, decision 2).
+// The app has a name of its own, because the default is the folder it runs from and every checkout shares the
+// one database. The keys are stored as they are, unencrypted, and the framework logs a warning when it makes one.
+builder.Services.AddDataProtection().SetApplicationName("npcforge").PersistKeysToDbContext<SiteDb>();
 
 // The cookie a sign-in leaves (ADR-021, decision 3). It has a name of its own, because the cookies of localhost
 // are shared by every port, and the framework's name by every ASP.NET app. It is persistent, so closing the

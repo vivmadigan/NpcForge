@@ -13,15 +13,17 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- For the tests of the database store, and for two tests of what a request never reaches, or only by a
-         race: a roll the dice refuse, and a roll's stream that waits for another's. -->
+    <!-- For the tests of the database store, and for three tests of what a request never reaches, or only by a
+         race: an invite list that is not set, a roll the dice refuse, and a roll's stream that waits for another's. -->
     <InternalsVisibleTo Include="NpcForge.Tests" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The site's database (ADR-021, decision 2). Design is for `dotnet ef`, which writes the migrations. -->
+    <!-- The site's database (ADR-021, decision 2). Design is for `dotnet ef`, which writes the migrations.
+         DataProtection keeps the sign-in cookie's keys in it, and 10.0.12 fails the NuGet audit. -->
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup>

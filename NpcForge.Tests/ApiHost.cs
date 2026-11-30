@@ -17,7 +17,7 @@ namespace NpcForge.Tests;
 // none of them starts a process or a port, calls a model or needs a database (ADR-019, decision 10; ADR-021,
 // decision 9). Keyed on a type inside the API, because the console has a Program too. A test that needs another
 // provider, a seed, or a store or a client of its own says so in `configure`, which runs after these defaults
-// and so wins. A test that names a database gets the API's own store and migration on it.
+// and so wins. A test that names a database gets the API's own store, migration and keys on it.
 internal sealed class ApiHost(Action<IWebHostBuilder>? configure = null, string? database = null) : WebApplicationFactory<Forge>
 {
     private readonly ConcurrentDictionary<string, InMemoryCharacterStore> _saves = new();
@@ -49,19 +49,18 @@ internal sealed class ApiHost(Action<IWebHostBuilder>? configure = null, string?
         builder.UseSetting(ForgeSettings.Invited, "local@example.com,friend@example.com");
         builder.UseSetting(ForgeSettings.ContainerApp, "");
         builder.UseSetting("ConnectionStrings:npcforge", database ?? "Host=never-asked");
-        builder.ConfigureTestServices(services =>
-        {
-            // Or the keys that protect the cookie would land in the profile of whoever runs the tests.
-            services.Configure<KeyManagementOptions>(options => options.XmlRepository = new InMemoryKeys());
-            if (database is not null)
-                return;
-            services.AddScoped<ICharacterStore>(request => SavesOf(request.GetRequiredService<Person>().Id));
-            services.Remove(services.Single(service => service.ImplementationType == typeof(SiteDbMigration)));
-        });
+        if (database is null)
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddScoped<ICharacterStore>(request => SavesOf(request.GetRequiredService<Person>().Id));
+                services.Configure<KeyManagementOptions>(options => options.XmlRepository = new InMemoryKeys());
+                services.Remove(services.Single(service => service.ImplementationType == typeof(SiteDbMigration)));
+            });
         configure?.Invoke(builder);
     }
 }
 
+// The keys that protect the sign-in cookie, for a host with no database to keep them in.
 internal sealed class InMemoryKeys : IXmlRepository
 {
     private readonly ConcurrentQueue<XElement> _keys = new();
