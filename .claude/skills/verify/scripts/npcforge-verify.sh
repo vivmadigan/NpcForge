@@ -429,7 +429,11 @@ server_start() {
   # saves: the API is given the container's database, and NPCFORGE_SCRATCH keeps the AppHost off the
   # owner's volume. The API alone runs with --no-launch-profile, so it is Production and reads no user
   # secrets.
-  local envs=(MSYS_NO_PATHCONV=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 NPCFORGE_PROVIDER=stand-in NPCFORGE_OFFLINE=1)
+  #
+  # The sign-in and the two people on the invite list are named here for both servers, so a value in the
+  # caller's shell changes neither.
+  local envs=(MSYS_NO_PATHCONV=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 NPCFORGE_PROVIDER=stand-in NPCFORGE_OFFLINE=1
+    NPCFORGE_SIGN_IN=stand-in NPCFORGE_INVITED=local@example.com,friend@example.com)
   [ -z "$seed" ] || envs+=(NPCFORGE_SEED="$seed")
   local cmd
   if [ "$kind" = api ]; then
@@ -462,16 +466,21 @@ server_start() {
 
   # A refused connection takes about two seconds on Windows, so 20 tries are up to a minute. curl
   # with --max-time, not Invoke-RestMethod, which waited 368 s for a server curl reached in 14.
-  local url="http://localhost:$port" code=000 tries=0
+  #
+  # The API answers only a person who is signed in and invited, so each try signs in as `local`, whose saves
+  # seedSaves.mjs puts in. The jar keeps the cookie for the calls after it and for the recipes. A cookie of
+  # localhost is good on every port, so it does for the pages too.
+  local url="http://localhost:$port" jar="$dir/$kind.jar" code=000 tries=0
   while [ $tries -lt 20 ]; do
     tries=$((tries + 1))
     kill -0 "$job" 2>/dev/null || break
-    code=$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' "$url/api/saves") || code=000
+    curl -s --max-time 2 -o /dev/null -c "$jar" -d name=local "$url/api/sign-in" &&
+      code=$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' -b "$jar" "$url/api/saves") || code=000
     [ "$code" = 200 ] && break
     sleep 1
   done
   if [ "$code" != 200 ]; then
-    printf 'FAIL: %s answered %s from %s/api/saves after %s tries. End of %s:\n' "$kind" "$code" "$url" "$tries" "$log"
+    printf 'FAIL: %s answered local %s from %s/api/saves after %s tries. End of %s:\n' "$kind" "$code" "$url" "$tries" "$log"
     tail -n 20 "$log"
     server_stop "$kind" || true
     exit 1
@@ -499,7 +508,7 @@ server_start() {
       n=$((n + 1))
       nodes=$(remember "$dir/$kind.tree" "" | awk -F'\t' '$3 == "node.exe" { printf "%s ", $1 }')
       for p in $(tcp_listeners | awk -v pids=" $nodes" 'index(pids, " " $2 " ") { print $1 }'); do
-        [ "$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' "http://localhost:$p/api/saves")" = 200 ] && { pages_url="http://localhost:$p"; break; }
+        [ "$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' -b "$jar" "http://localhost:$p/api/saves")" = 200 ] && { pages_url="http://localhost:$p"; break; }
       done
       [ -n "$pages_url" ] || sleep 1
     done
