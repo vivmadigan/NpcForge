@@ -28,6 +28,14 @@ var api = builder.AddProject<Projects.NpcForge_Api>("api")
     .WithReference(database)
     .WaitFor(database);
 
+// A plain run starts on both stand-ins, because the API has no other sign-in yet and refuses the stand-in one
+// with a paid model (ADR-021, decision 3). A run that sets one of these itself keeps its own value. Run mode
+// only, so a publish never carries a stand-in with it.
+if (builder.ExecutionContext.IsRunMode)
+    api.WithEnvironment("NPCFORGE_SIGN_IN", builder.Configuration["NPCFORGE_SIGN_IN"] ?? "stand-in")
+        .WithEnvironment("NPCFORGE_PROVIDER", builder.Configuration["NPCFORGE_PROVIDER"] ?? "stand-in")
+        .WithEnvironment("NPCFORGE_INVITED", builder.Configuration["NPCFORGE_INVITED"] ?? "local@example.com,friend@example.com");
+
 // Aspire adds its own --port to the dev script, and Vite honours the last one, so the scripts keep
 // their fixed 5173 for `npm start` and need no change (ADR-019, "Context"). WithReference gives Vite
 // the API's address as API_HTTP, which vite.config.ts proxies /api to.
