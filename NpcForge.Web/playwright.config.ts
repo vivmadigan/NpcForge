@@ -31,6 +31,10 @@ export default defineConfig({
       // The timeout allows for both. The database is this run's own, so a test that saves never reaches the
       // owner's saves.
       //
+      // Nobody is signed in when Playwright asks whether the API is up, so the answer is a 401, and Playwright
+      // counts any status under 404 as up. The API answers nothing until its migration has run, so by then the
+      // table is there to seed.
+      //
       // The forge's routes call a model, and the API carries the console's UserSecretsId, so a run in
       // Development would find the owner's real key (ADR-019, decision 6). Two stops keep every test
       // free: the stand-in is the model (decision 7), and NPCFORGE_OFFLINE refuses a paid provider if
@@ -41,6 +45,8 @@ export default defineConfig({
       env: {
         ASPNETCORE_URLS: `http://localhost:${apiPort}`,
         ConnectionStrings__npcforge: `Host=127.0.0.1;Port=${postgresPort};Username=postgres;Database=npcforge`,
+        NPCFORGE_SIGN_IN: 'stand-in',
+        NPCFORGE_INVITED: 'local@example.com,friend@example.com',
         NPCFORGE_PROVIDER: 'stand-in',
         NPCFORGE_SEED: '14',
         NPCFORGE_OFFLINE: '1',

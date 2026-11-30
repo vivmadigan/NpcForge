@@ -1,6 +1,6 @@
 // Puts the made-up saves, which are the owner's file as it stood at commit e3ac16e, into the database of a
 // container startPostgres.mjs started, each under its own number. The API must have started on it, because its
-// migration makes the table. The person is the one the API serves until sign-in (NpcForge.Api/Program.cs).
+// migration makes the table. The person is the one the tests and the verify skill sign in as.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
