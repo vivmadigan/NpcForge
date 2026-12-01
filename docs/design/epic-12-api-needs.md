@@ -95,7 +95,9 @@ the scene after no name followed the dice. Each puts the scene back in the box.
 - **The bar's count costs a list.** Every page load calls `listSaves` and uses its length. A
   count of its own would be cheaper.
 - **The page draws no failure but the cap and the missing name.** A dropped connection, a request
-  from someone not logged in, and a save the store refuses have no state on either page.
+  from someone not logged in, and a save the store refuses have no state on either page. Epic 14
+  gave each page a failure state, and epic 6 a door for a visitor who is not signed in or not invited
+  (`door-signed-out`, `door-not-invited`).
 - **`no-name` carries only its reason.** The page says what happened and offers roll again or a
   change of scene.
 - **The cap's message is shown as sent**, between "Stopped:" and "Nothing was saved." So the API
