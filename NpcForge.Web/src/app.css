@@ -49,20 +49,33 @@ a {
   font-size: var(--size-pixel);
   text-decoration: none;
 }
+/* On a phone the links take a row of their own, the second, so SIGN OUT sits beside the name and adds no
+   third. */
 .top nav {
   display: flex;
+  flex: 1 1 100%;
   flex-wrap: wrap;
+  order: 1;
   gap: 0.5rem;
 }
-/* 44px tall, for a thumb. The current page is lit. */
-.top nav a {
+/* 44px tall, for a thumb. The current page is lit. SIGN OUT is a button, because it does something, and
+   looks like the links beside it. */
+.top nav a,
+.top button {
   padding: 0.95rem 0.75rem;
   color: var(--text);
   font-size: var(--size-pixel-small);
   line-height: 1.5;
   text-decoration: none;
 }
-.top nav a:hover {
+.top button {
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.top nav a:hover,
+.top button:hover {
   background: var(--frame-shadow);
 }
 .top nav a[aria-current='page'] {
@@ -428,11 +441,13 @@ form > .button {
   width: 100%;
 }
 
+/* It wraps inside a word, because an email address is one long word and has to stay on the panel. */
 .notice {
   padding: 0.75rem 1rem;
   background: var(--well-bg);
   border: 2px solid var(--accent);
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .instruction,
@@ -715,6 +730,12 @@ form > .button {
 }
 
 @media (min-width: 48rem) {
+  /* One row: the name on the left, the links and SIGN OUT on the right. */
+  .top nav {
+    flex: 1 1 auto;
+    order: 0;
+    justify-content: flex-end;
+  }
   .row {
     grid-template-columns: 3rem 16rem 1fr;
   }

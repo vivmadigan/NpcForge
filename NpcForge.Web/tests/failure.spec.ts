@@ -4,8 +4,9 @@ import { contrastFindings } from './contrast';
 import { sceneBox, toConfirmation } from './forge';
 
 // ADR-019 decision 4: every fault from the API ends in the page's one failure state, which shows the
-// message. "No answer from the API" is made by aborting the page's own /api requests, so the request
-// never reaches the API and the test needs no API of its own that is down (decision 10).
+// message, but for a visitor the API shuts out, who gets the door (signIn.spec.ts). "No answer from the
+// API" is made by aborting the page's own /api requests, so the request never reaches the API and the test
+// needs no API of its own that is down (decision 10).
 const noAnswer = (page: Page) => page.route('**/api/**', (route) => route.abort());
 
 const savedLink = (page: Page) => page.getByRole('navigation').getByRole('link', { name: /^SAVED CHARACTERS/ });

@@ -43,6 +43,18 @@ test('the header names the forge page when the visitor is on it, and its title l
   );
 });
 
+for (const path of ['/', '/saved', '/saved/3']) {
+  test(`at ${path} the header holds SIGN OUT, whole, tall enough for a thumb, and on the name's row`, async ({ page }) => {
+    await page.goto(path);
+    const signOut = page.getByRole('banner').getByRole('button', { name: 'SIGN OUT' });
+    await expect(signOut).toBeInViewport({ ratio: 1 });
+    const button = (await signOut.boundingBox())!;
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    const name = (await page.getByRole('link', { name: 'NPC FORGE', exact: true }).boundingBox())!;
+    expect(button.y).toBeLessThan(name.y + name.height);
+  });
+}
+
 test('the first step opens on the NPC FORGE title', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'NPC FORGE' })).toBeVisible();

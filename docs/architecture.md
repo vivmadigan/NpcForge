@@ -14,8 +14,8 @@ NpcForge.slnx
 ├── NpcForge.Adapters  what two front ends share from the outside world: the model clients and their
 │                      default provider and model, record and replay, and the file store
 ├── NpcForge.Console   the app: flags, the lab, the save question, the list and the owner's characters.json
-├── NpcForge.Api       the website's API, a minimal API on the core: the saves in Postgres, and the forge's
-│                      interview, roll and save
+├── NpcForge.Api       the website's API, a minimal API on the core: the sign-in, the saves in Postgres, and
+│                      the forge's interview, roll and save
 ├── NpcForge.AppHost   Aspire's AppHost: starts the database, the API and the pages with one command
 └── NpcForge.Tests     xUnit, free: fake models, the real dice and tools, the whole app against a recording,
                        the API run in-process, and the database store on a real Postgres
@@ -113,19 +113,30 @@ failed save the forge page keeps the character and offers the save again first, 
 costs money and a second save of one draft is safe. It does not say nothing was saved: a lost answer
 may hide a save that landed. A 404 from `loadSave` is "no save numbered", not a fault.
 
-Each state opens by name, as `?state=<name>` on its own path. `src/madeUp/states.ts` is the one table
-of them, so a state that no longer fits its page fails `tsc`. `src/madeUp/` holds their data, and its
-`saves.json` also seeds the browser tests' database. A button on a named state that calls the API sends an
-interview id the API never held, such as `bakery`, and so ends in the failure state on purpose.
+A visitor the API shuts out gets the door (`Door.tsx`) in place of whatever page is open, and what that
+page held is gone (ADR-021 decision 3). `request()` in `src/api.ts` is the one place that reads a 401 or
+a 403, so a new call needs no word about either. SIGN IN is a link and SIGN OUT a form, which the browser
+follows itself, because a sign-in ends on a new page. Until the first 401 arrives a signed-out visitor
+sees the page for a moment. Back can bring a page back whole from the browser's memory, so the header's
+call is made again when it does (`tests/back.spec.ts`).
+
+Each state opens by name, as `?state=<name>` on its own path, to a visitor who is signed in.
+`src/madeUp/states.ts` is the one table of them, so a state that no longer fits its page fails `tsc`.
+`src/madeUp/` holds their data, and its `saves.json` also seeds the browser tests' database. A button on a
+named state that calls the API sends an interview id the API never held, such as `bakery`, and so ends in
+the failure state on purpose.
 
 ### The API
 
-`NpcForge.Api` is a minimal API on the core and the adapters (ADR-019). DI holds an `ICharacterStore`
-for each request ("Storage"), a `ModelChoice` and one `Forge`. Each route is one function of
-`src/api.ts`, and `ForgeApiTests` and `SavesApiTests` hold each fault's status:
+`NpcForge.Api` is a minimal API on the core and the adapters (ADR-019). DI holds a `Person` and an
+`ICharacterStore` for each request ("Who is asking", "Storage"), a `ModelChoice` and one `Forge`. Each
+route but the sign-in's is one function of `src/api.ts`, and `ForgeApiTests` and `SavesApiTests` hold
+each fault's status:
 
 | Route | Answers |
 | --- | --- |
+| `GET` and `POST /api/sign-in` | The stand-in's form, then the cookie and the forge page |
+| `POST /api/sign-out` | The cookie gone, and the forge page, which is then the door |
 | `GET /api/saves` | Every save in number order: number, joined name, occupation and setting, never the text |
 | `GET /api/saves/{number}` | One save: number, joined name and sheet |
 | `POST /api/interviews` | The scene in one go; the first step |
@@ -142,9 +153,10 @@ details (ADR-021 decision 8). The brief does not cross. The wire records (`Forge
 and `ApiFieldNamesTests` holds `briefFields` in `src/api.ts` equal to `Dice.Fields`.
 
 `Forge` is one singleton holding every interview and kept draft in memory; nothing expires, so a
-restart turns the page's ids into 404s. An interview holds its `CharacterRun`, its `SceneDraft` and
-a gate that lets one request at a time work on it, because the run is no safer across threads than
-its dice and its cap. The report is the interview's and a stream is one roll's, so a roll points the
+restart turns the page's ids into 404s. Each is looked up by the person and the id together, so somebody
+else's is the 404 an unknown id gets, with no filter to forget (ADR-021 decision 3). An interview holds
+its `CharacterRun`, its `SceneDraft` and a gate that lets one request at a time work on it, because the
+run is no safer across threads than its dice and its cap. The report is the interview's and a stream is one roll's, so a roll points the
 steps at its own stream inside the gate, and lets the gate go only once it has unwound, or a late
 step of a roll whose tab closed would reach the next one. Closing the tab cancels the roll; a model
 call already sent may still be billed. It runs `CharacterRun.ReadAsync` and `RollAndWriteAsync`
@@ -156,7 +168,8 @@ again.
 The forge's settings are in `ForgeSettings`, and AGENTS.md "Build and run" says how a free run sets
 them. They carry the app's prefix because the host reads every environment variable as a setting. A
 provider the API cannot build stops it at start-up, and `replay` is the console's alone, because it
-needs a recording.
+needs a recording. `ModelChoice.From` reads the model's settings apart from `Program.cs`, because the
+API cannot start on a paid model yet and those rules still need a test.
 
 The model client is made at the first model call, not at start-up, so the saved page works with no
 key, and a factory that throws is not kept, so a key set later is found without a restart. The API
@@ -178,6 +191,30 @@ records only choice fields, so the interview asks for the Ask fields and the wan
 It names inside the dice it is sent and returns one fixed sheet. Each response reports `TokensPerCall` tokens, so a test can reach
 the cap.
 
+### Who is asking
+
+A `Person` is an id, which their saves, interviews and drafts are kept under, and an email address, which
+the invite list holds (ADR-021 decision 3). The API signs a person in with a cookie, so the browser holds
+no token.
+
+- **Every path is closed until it says it is open.** One fallback policy in `Program.cs` asks for a person
+  who is on the invite list, and it holds for a path no route matches too. Not signed in is a 401 and not
+  invited a 403. `SignInTests` walks the host's own routes, so a new one is checked without a word. The
+  pages, once the API serves them, must say they are open, or the door never loads.
+- **A stranger gets a cookie and nothing else.** It only says who they are, and every call answers 403. The
+  list is read at each request, so one check holds for a stranger and for a person taken off the list.
+- **The server keeps no session.** A copied cookie stays good after a sign-out, and using it renews it.
+  Taking the address off the list is what stops it.
+- **The keys that protect the cookie are in the database**, so a restart signs nobody out. They are for the
+  app by its name and not its folder, because every checkout shares the local database. The migration is
+  registered before anything that brings data protection, whose own start-up loads the keys. A test host
+  with nowhere to keep them falls back on the profile of whoever runs it, and a test of the keys then passes
+  with their storage removed, so `ApiHost` keeps them in memory.
+- **The stand-in sign-in takes a name and no password**, so anyone can be anyone. Two locks in `Program.cs`
+  keep it off the deployed site: it refuses any model but the stand-in, and neither stand-in starts where
+  Azure Container Apps runs the API. Its addresses all end in `@example.com`, so it can be no real friend.
+  `local` is the one person everyone was before there was a sign-in.
+
 ### The AppHost
 
 `dotnet run --project NpcForge.AppHost` starts Postgres in a Docker container, then the API, then the
@@ -185,7 +222,9 @@ pages; the dashboard's address and login are in its output. The pages come in th
 Aspire adds its own `--port` to the dev script and Vite honours the last one, so under the AppHost the
 pages take a port Aspire picks, while `npm start` keeps its fixed 5173. The API listens behind Aspire's
 proxy on its launch profile's port. The AppHost's launch profile is http only, so no development
-certificate is needed. The AppHost's environment passes through to the API, which is how AGENTS.md's free run works.
+certificate is needed. The AppHost's environment passes through to the API, which is how AGENTS.md's free
+run works. In a run, and never in a publish, the AppHost starts the API on both stand-ins and invites
+`local` and `friend`, unless its environment says otherwise.
 ADR-020 pins Aspire's version, and `Directory.Build.props` makes a NuGet audit advisory of
 moderate or higher a build error in every project, so a vulnerable pin fails the build.
 
@@ -400,10 +439,10 @@ every field. A file that will not parse throws `InvalidDataException` with its p
 reports it as one `[app]` line with exit code 1. Every store passes the same `CharacterStoreTests`.
 
 **The database holds several people's saves.** A row's key is its person and its number, and a store is one
-person's, so every read and write in it names the person. Until sign-in everyone is `local`. A save
-locks its person's numbers until its commit, so two saves at the same moment get different numbers. The brief
-is a `text` column and never `jsonb`, which would reorder its keys. The API migrates the database before
-it listens. To change a table, change `SiteDb.cs` and add a migration (AGENTS.md "Build and run").
+person's, so every read and write in it names the person. `Program.cs` builds it for the person asking, so
+no route filters by person. A save locks its person's numbers until its commit, so two saves at the same
+moment get different numbers. The brief is a `text` column and never `jsonb`, which would reorder its keys.
+The API migrates the database before it listens. To change a table, change `SiteDb.cs` and add a migration (AGENTS.md "Build and run").
 
 **The file is locked across processes.** Two consoles can each hold a store on the same file
 (ADR-019, decision 5). A save opens the file for itself alone across the read, the number and the
@@ -464,8 +503,10 @@ takes, is in AGENTS.md "Build and run". Each test class is named for what it gua
 - **A test that needs Postgres** carries `[Trait("Category", "Database")]` and shares the one container
   `PostgresServer` starts. A person, or a database, of its own keeps it apart from the others. The tables
   come from the migrations, never from `EnsureCreated`, so the tests run on what the site runs on.
-- **The API's other tests** run it in-process with `WebApplicationFactory` on an in-memory store, with no
-  port and no database (`ApiHost`). The factory is keyed on a type in the API (`Forge`), because the
+- **The API's other tests** run it in-process with `WebApplicationFactory` on an in-memory store for each
+  person, with no port and no database (`ApiHost`), signed in through the stand-in's own route. Those stores
+  take the place of the one `Program.cs` picks for the person asking, so only the tests on Postgres show
+  that it picks the right one. The factory is keyed on a type in the API (`Forge`), because the
   console has a `Program` too. No dead proxy guards them. They stay free because they run in Production,
   which loads no user secret, and on the stand-in.
 - **A test that asserts on `Tool failed:`** must give arguments that would otherwise succeed, or it
@@ -476,8 +517,9 @@ takes, is in AGENTS.md "Build and run". Each test class is named for what it gua
 The pages have their own free suite, `npm --prefix NpcForge.Web test`: two `tsc --noEmit` checks,
 `tests/checkSpecImports.mjs`, then Playwright at phone and desktop width (`playwright.config.ts`).
 
-- **Every spec takes `test` and `expect` from `tests/fixture.ts`**, which fails a test whose page raised
-  an uncaught error or left a rejected promise unhandled. The check script fails a spec that imports
+- **Every spec takes `test` and `expect` from `tests/fixture.ts`**, which signs each test's page in as
+  `local`, unless the test says somebody else or nobody, and fails a test whose page raised an uncaught
+  error or left a rejected promise unhandled. The check script fails a spec that imports
   them from `@playwright/test`, which would skip that fixture.
 - **Playwright starts its own Postgres, API and dev server** and reuses none (lesson 018); the ports are in
   `playwright.config.ts`. The API runs on the stand-in, seeded and with `NPCFORGE_OFFLINE=1`, and the

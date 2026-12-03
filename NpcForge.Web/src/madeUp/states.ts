@@ -4,7 +4,7 @@
 // The pages call the API from a named state as from any other, and an interview id here, such as
 // 'bakery', is one the API never holds. So a button that calls the seam from a named state gets a
 // 404 and shows the failure state, with the scene kept (ADR-019 decision 4).
-import type { SavedCharacter } from '../api';
+import type { SavedCharacter, ShutOut } from '../api';
 import type { ForgeState } from '../ForgePage';
 import type { SavedState } from '../SavedPage';
 import { bakeryCharacter, bakeryFields, bakeryScene, marketFields, marketScene } from './bakery';
@@ -13,7 +13,8 @@ import { savedCharacters, savedList } from './saves';
 // One variant for each page, so main.tsx can hand each page only its own states.
 export type NamedState =
   | { page: 'saved'; path: string; state: SavedState }
-  | { page: 'forge'; path: '/'; state: ForgeState };
+  | { page: 'forge'; path: '/'; state: ForgeState }
+  | { page: 'door'; path: '/'; state: ShutOut };
 
 function save(number: number): SavedCharacter {
   const found = savedCharacters.find((character) => character.number === number);
@@ -131,4 +132,14 @@ export const namedStates: Record<string, NamedState> = {
   },
   'forge-saved': { page: 'forge', path: '/', state: { kind: 'saved', scene: bakeryScene, interview: 'bakery', number: 17 } },
   'forge-left': { page: 'forge', path: '/', state: { kind: 'left', scene: bakeryScene } },
+
+  // The door takes the place of any page, so it has no path of its own.
+  'door-signed-out': { page: 'door', path: '/', state: { kind: 'signed-out' } },
+  // The 403's detail as the API words it (NpcForge.Api/Program.cs). The address is wider than a phone's
+  // notice, so the state shows one that has to wrap.
+  'door-not-invited': {
+    page: 'door',
+    path: '/',
+    state: { kind: 'not-invited', reason: 'a.friend.with.a.very.long.name@mail.example.com is not on the invite list.' },
+  },
 };

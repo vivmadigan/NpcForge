@@ -21,7 +21,7 @@ public class ForgeApiTests
     // One choice word, "Wall", which the stand-in finds and records as the difficulty, in a sentence of its
     // own. The scene says nothing of the fields the interview must ask for, so each is asked. No digit and
     // no other choice of any field is in it, so nothing else is recorded.
-    private const string Scene = "The players meet a baker in a market town and ask about a stolen cart. She is a Wall.";
+    internal const string Scene = "The players meet a baker in a market town and ask about a stolen cart. She is a Wall.";
 
     private const string Model = "stand-in-model";
     private const int Seed = 7;
@@ -105,7 +105,7 @@ public class ForgeApiTests
     public async Task A_scene_is_walked_to_a_saved_character_that_the_list_and_a_load_read_back()
     {
         using var api = new ApiHost();
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
 
         // The questions, one at a time, each as the roll's own field says it.
         var step = await Start(client);
@@ -188,7 +188,7 @@ public class ForgeApiTests
             builder.UseSetting(ForgeSettings.Seed, Seed.ToString());
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => apiLog)));
         });
-        var http = api.CreateClient();
+        var http = await api.SignedInAsync();
         var confirm = await AnswerEverything(http, await Start(http, typed));
         await Roll(http, Text(confirm, "interview")!);
         await Roll(http, Text(confirm, "interview")!);
@@ -213,7 +213,7 @@ public class ForgeApiTests
             builder.UseSetting(ForgeSettings.Seed, Seed.ToString());
             builder.ConfigureTestServices(services => services.AddSingleton<ILoggerProvider>(log));
         });
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
         var longer = Scene + " She smiles.";
         var first = Text(await AnswerEverything(client, await Start(client)), "interview")!;
         var second = Text(await AnswerEverything(client, await Start(client, longer)), "interview")!;
@@ -249,7 +249,7 @@ public class ForgeApiTests
     public async Task Two_saves_of_one_draft_at_once_return_one_number_and_save_once()
     {
         using var api = new ApiHost();
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
         var confirm = await AnswerEverything(client, await Start(client));
         var draft = Text(await Roll(client, Text(confirm, "interview")!), "draft");
 
@@ -269,7 +269,7 @@ public class ForgeApiTests
     {
         using var api = new ApiHost(builder => builder.ConfigureTestServices(services =>
             services.AddSingleton<ICharacterStore>(new FaultsOnceStore())));
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
         var confirm = await AnswerEverything(client, await Start(client));
         var draft = Text(await Roll(client, Text(confirm, "interview")!), "draft");
 
@@ -312,7 +312,7 @@ public class ForgeApiTests
         using var api = new ApiHost(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => log))));
 
-        var step = await Start(api.CreateClient());
+        var step = await Start(await api.SignedInAsync());
 
         Assert.Equal("stopped", Text(step, "kind"));
         Assert.Equal(new SpendingCapReachedException(SpendingCap.TokensPerSession, SpendingCap.TokensPerSession).Message, Text(step, "reason"));
@@ -327,7 +327,7 @@ public class ForgeApiTests
         var log = new RequestLog(new StandInChatClient { TokensPerCall = SpendingCap.TokensPerSession / 5 });
         using var api = new ApiHost(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => log))));
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
         var confirm = await AnswerEverything(client, await Start(client));
         var interview = Text(confirm, "interview")!;
 
@@ -351,10 +351,47 @@ public class ForgeApiTests
             Content = method == "POST" && path.EndsWith("answers") ? JsonContent.Create(new { text = "x" }) : null,
         };
 
-        var response = await api.CreateClient().SendAsync(request);
+        var response = await (await api.SignedInAsync()).SendAsync(request);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    // ADR-021, decision 3: an interview and a draft belong to the person who started them. To anyone else each
+    // is the 404 that an id nobody holds gets, in the same words. The control of each 404 is the same call from
+    // the person it belongs to.
+    [Theory]
+    [InlineData("local", "friend")]
+    [InlineData("friend", "local")]
+    public async Task An_interview_and_a_draft_are_unknown_ids_to_anyone_but_the_person_who_started_them(string starts, string asks)
+    {
+        using var api = new ApiHost();
+        var owner = await api.SignedInAsync(starts);
+        var other = await api.SignedInAsync(asks);
+        var interview = Text(await Start(owner), "interview")!;
+
+        await IsUnknown(id => other.PostAsJsonAsync($"/api/interviews/{id}/answers", new { text = "an inn" }), interview);
+        var next = await Ok(await owner.PostAsJsonAsync($"/api/interviews/{interview}/answers", new { text = "an inn" }));
+        Assert.Equal(Asked[1].Name, Text(next, "field"));
+        await AnswerEverything(owner, next);
+
+        await IsUnknown(id => other.PostAsync($"/api/interviews/{id}/characters", null), interview);
+        var written = await Roll(owner, interview);
+        Assert.Equal("written", Text(written, "kind"));
+        var draft = Text(written, "draft")!;
+
+        await IsUnknown(id => other.PutAsync($"/api/drafts/{id}/save", null), draft);
+        Assert.Empty(await api.SavesOf(asks).ListAsync(CancellationToken.None));
+        await Ok(await owner.PutAsync($"/api/drafts/{draft}/save", null));
+        Assert.Single(await api.SavesOf(starts).ListAsync(CancellationToken.None));
+
+        static async Task IsUnknown(Func<string, Task<HttpResponseMessage>> ask, string held)
+        {
+            var somebodys = await ask(held);
+            Assert.Equal(HttpStatusCode.NotFound, somebodys.StatusCode);
+            var nobodys = await ask("nope");
+            Assert.Equal(await nobodys.Content.ReadAsStringAsync(), (await somebodys.Content.ReadAsStringAsync()).Replace(held, "nope"));
+        }
     }
 
     [Theory]
@@ -365,7 +402,7 @@ public class ForgeApiTests
     {
         using var api = new ApiHost();
 
-        var response = await api.CreateClient().PostAsync("/api/interviews", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+        var response = await (await api.SignedInAsync()).PostAsync("/api/interviews", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
@@ -377,7 +414,7 @@ public class ForgeApiTests
     public async Task A_roll_with_a_question_still_open_is_a_409_problem_and_the_question_stays_open()
     {
         using var api = new ApiHost();
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
         var step = await Start(client);
         Assert.Equal("question", Text(step, "kind"));
 
@@ -393,7 +430,7 @@ public class ForgeApiTests
     public async Task A_blank_answer_is_a_422_problem_and_the_same_question_is_still_open()
     {
         using var api = new ApiHost();
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
         var step = await Start(client);
         var interview = Text(step, "interview");
 
@@ -405,27 +442,24 @@ public class ForgeApiTests
         Assert.Equal(Asked[1].Name, Text(next, "field"));
     }
 
-    // ADR-019, decision 4: the offline stop answers 503 with ModelClients' own message. The second stop is
-    // that the API sees no key: Production loads no user secrets, and the test checks that no environment
-    // variable hands it one before it sends anything. So if the offline stop were not passed through, the
-    // answer would be the missing key's message and this would fail for free: nothing paid is reached.
-    [Fact]
-    public async Task A_provider_the_offline_stop_refuses_is_a_503_problem_with_the_stops_message()
-    {
-        using var api = new ApiHost(builder =>
-        {
-            builder.UseSetting(ForgeSettings.Provider, "openai");
-            builder.UseSetting(ModelClients.OfflineVariable, "1");
-        });
-        Assert.Null(api.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["OpenAI:ApiKey"]);
-        var expected = Assert.Throws<InvalidOperationException>(
-            () => ModelClients.Create("openai", Model, new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), offline: true)).Message;
+    // A model that cannot be built, as with a missing key or the offline stop, which ModelChoiceTests reads off
+    // the settings.
+    private const string NoModel = "no model can be built";
 
-        var response = await api.CreateClient().PostAsJsonAsync("/api/interviews", new { scene = Scene });
+    private static ApiHost WithNoModel() => new(builder => builder.ConfigureTestServices(services =>
+        services.AddSingleton(new ModelChoice("stand-in", Model, () => throw new InvalidOperationException(NoModel)))));
+
+    // ADR-019, decision 4: the answer is a 503 with the refusal's own message.
+    [Fact]
+    public async Task A_model_that_cannot_be_built_is_a_503_problem_with_the_refusals_message()
+    {
+        using var api = WithNoModel();
+
+        var response = await (await api.SignedInAsync()).PostAsJsonAsync("/api/interviews", new { scene = Scene });
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(expected, (await Body(response)).GetProperty("detail").GetString());
+        Assert.Equal(NoModel, (await Body(response)).GetProperty("detail").GetString());
     }
 
     // ADR-019, decision 3: the key is read at the first model call, so the saved page works with a model
@@ -433,13 +467,9 @@ public class ForgeApiTests
     [Fact]
     public async Task The_saved_page_still_works_when_the_model_cannot_be_built()
     {
-        using var api = new ApiHost(builder =>
-        {
-            builder.UseSetting(ForgeSettings.Provider, "openai");
-            builder.UseSetting(ModelClients.OfflineVariable, "1");
-        });
+        using var api = WithNoModel();
 
-        var response = await api.CreateClient().GetAsync("/api/saves");
+        var response = await (await api.SignedInAsync()).GetAsync("/api/saves");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -453,27 +483,13 @@ public class ForgeApiTests
         using var api = new ApiHost(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () =>
                 ++tries == 1 ? throw new InvalidOperationException("no key yet") : new StandInChatClient()))));
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
 
         var refused = await client.PostAsJsonAsync("/api/interviews", new { scene = Scene });
         var step = await Start(client);
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
         Assert.Equal("question", Text(step, "kind"));
-    }
-
-    // A provider the API cannot build stops it at start-up, as a missing tone file does, and not at the
-    // first interview as a bare 500. Replay is the console's and needs a recording the API never has.
-    [Theory]
-    [InlineData("replay")]
-    [InlineData("stand_in")]
-    public void A_provider_the_API_cannot_build_stops_it_at_start_up(string provider)
-    {
-        using var api = new ApiHost(builder => builder.UseSetting(ForgeSettings.Provider, provider));
-
-        var refused = Assert.Throws<InvalidOperationException>(() => api.CreateClient());
-
-        Assert.Contains(ForgeSettings.Provider, refused.Message);
     }
 
     // ADR-021, decisions 8 and 9: each step is read while the model call it names is still held, so the
@@ -484,7 +500,7 @@ public class ForgeApiTests
         var model = new HeldChatClient(new StandInChatClient());
         using var api = new ApiHost(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => model))));
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
         var interview = Text(await AnswerEverything(client, await Start(client)), "interview")!;
         model.Holding = true;
 
@@ -514,7 +530,7 @@ public class ForgeApiTests
             services.AddSingleton(new ModelChoice("stand-in", Model, () => model));
             services.AddSingleton<ILoggerProvider>(log);
         }));
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
         var interview = Text(await AnswerEverything(client, await Start(client)), "interview")!;
         var fault = new TaskCanceledException("the model's own words");
         model.Holding = true;
@@ -537,6 +553,9 @@ public class ForgeApiTests
         Assert.Equal("written", Text(await Roll(client, interview), "kind"));
     }
 
+    // Whoever asks for what no request can be made to reach.
+    private static readonly Person Anyone = new("local", "local@example.com");
+
     // A forge, and an interview of the real run and the real dice, for what no request can be made to reach.
     private static async Task<(Forge, Forge.Interview)> OffTheWire(IChatClient model)
     {
@@ -556,7 +575,7 @@ public class ForgeApiTests
         var noArguments = new Dictionary<string, object?>();
         var reason = Assert.Throws<RollRefusedException>(() => new Dice(Seed).Roll(noArguments)).Reason;
 
-        var events = await forge.RollEvents(interview, new Ask(noArguments, null), CancellationToken.None).ToListAsync();
+        var events = await forge.RollEvents(Anyone, interview, new Ask(noArguments, null), CancellationToken.None).ToListAsync();
 
         Assert.Equal(["step", "failed"], events.Select(item => item.EventType));
         Assert.Equal(new RollStep("rolling"), events[0].Data);
@@ -577,11 +596,11 @@ public class ForgeApiTests
         var ask = new Ask(interview.Draft.RollArguments(), interview.Draft.Scene);
         static string Heard(SseItem<object> item) => item.Data is RollStep step ? step.Step : item.EventType;
         model.Holding = true;
-        var first = forge.RollEvents(interview, ask, CancellationToken.None).ToListAsync().AsTask();
+        var first = forge.RollEvents(Anyone, interview, ask, CancellationToken.None).ToListAsync().AsTask();
         await model.NextAsync();                            // the namer's call
 
         // Runs as far as the gate before it returns, so nothing here waits for it to get there.
-        var second = forge.RollEvents(interview, ask, CancellationToken.None).GetAsyncEnumerator();
+        var second = forge.RollEvents(Anyone, interview, ask, CancellationToken.None).GetAsyncEnumerator();
         var began = second.MoveNextAsync().AsTask();
         Assert.False(began.IsCompleted, "The second roll began before the first had ended.");
         model.LetGo();
@@ -605,7 +624,7 @@ public class ForgeApiTests
             services.AddSingleton(new ModelChoice("stand-in", Model, () => model));
             services.AddSingleton<ILoggerProvider>(log);
         }));
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
         var interview = Text(await AnswerEverything(client, await Start(client)), "interview")!;
         model.Holding = true;
         var events = RollEvents(client, interview).GetAsyncEnumerator();
@@ -631,7 +650,7 @@ public class ForgeApiTests
         var model = new HeldChatClient(new StandInChatClient()) { IgnoresItsToken = true };
         using var api = new ApiHost(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => model))));
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
         var interview = Text(await AnswerEverything(client, await Start(client)), "interview")!;
         model.Holding = true;
         var first = RollEvents(client, interview).GetAsyncEnumerator();
@@ -666,7 +685,7 @@ public class ForgeApiTests
         var model = NamerStandIn.Always(new NamerStandIn.Turn((["Qq", "q"], "Q")));
         using var api = new ApiHost(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton(new ModelChoice("stand-in", Model, () => model))));
-        var client = api.CreateClient();
+        var client = await api.SignedInAsync();
         var confirm = await AnswerEverything(client, await Start(client));
         // The interviewer's calls land with the writer's in this stand-in, so the count before the roll
         // is the baseline.

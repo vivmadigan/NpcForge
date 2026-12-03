@@ -19,7 +19,21 @@
   the AppHost sets `NPCFORGE_SCRATCH=1`, which leaves the data volume out, where it set
   `NPCFORGE_CHARACTERS`. The local container is pinned to Postgres 16, because Aspire's own default is 18.
   ADR-019 decision 4's 500 for a save file that will not parse goes, because no store the API uses throws
-  it, and a database fault is the host's own 500.
+  it, and a database fault is the host's own 500. Amended 2026-11-30, when row 6 was built without External
+  ID. The sign-in's paths are under `/api`, so `vite.config.ts` does not change. A person who is not invited
+  still gets a cookie, which only says who they are, and every call answers 403. So one check holds for a
+  stranger and for a person taken off the list, and nothing about a stranger is stored on the server. An
+  interview and a draft are looked up by the person and the id together, in place of an owner field on
+  them. The `people` table waits for External ID, its only writer. The stand-in sign-in asks for a name and
+  makes the address `<name>@example.com`, so it can be no real friend. By the owner's choice a plain start
+  of the AppHost runs on both stand-ins. Closing the browser does not sign a person out. The second lock
+  reads `CONTAINER_APP_NAME`, which Microsoft documents for apps and not for jobs. Row 9 inherits five
+  things. Every path is closed until it says it is open, so the pages' own paths must say so. The cookie
+  becomes Secure, with the prefix `__Host-`, behind forwarded headers. Another tenant on Azure's shared
+  domain may count as the same site. The keys are in the database unencrypted. On one device, Back can still
+  show the page of a person who signed out, from the browser's memory, once another person signs in or while
+  the API gives no answer. `Cache-Control: no-store` on the pages closes that, but then a friend who leaves
+  the forge page and presses Back loses a character not yet saved.
 - **Date:** 2026-11-27
 - **Supersedes:** no record whole. It amends ADR-014 (decisions 3, 4 and 7, and three
   consequences), ADR-016 (decision 4), ADR-017 (decisions 2 and 3) and ADR-019 (decisions 2 to 10,

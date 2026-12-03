@@ -127,8 +127,8 @@ const seen: Record<string, (page: Page) => Promise<void>> = {
   },
   'forge-cap': async (page) => {
     await expect(page.getByText(/^Stopped: Spending cap reached: .* Nothing was saved\.$/)).toBeVisible();
-    // Nothing on the page asks the model for more.
-    await expect(page.getByRole('button')).toHaveCount(0);
+    // Nothing on the page asks the model for more. The header's SIGN OUT is no part of the page.
+    await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'OPEN THE SAVED CHARACTERS' })).toBeVisible();
   },
   'forge-failed': async (page) => {
@@ -154,6 +154,26 @@ const seen: Record<string, (page: Page) => Promise<void>> = {
   'forge-left': async (page) => {
     await expect(page.getByText('Not saved.')).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'DESCRIBE YOUR SCENE' })).toHaveValue(bakeryScene);
+  },
+  // Every page is the door to a visitor the API shuts out, so its header has no links, and nothing to sign
+  // out of but on the not-invited door, which offers it once.
+  'door-signed-out': async (page) => {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('NOT SIGNED IN');
+    await expect(page.getByRole('link', { name: 'SIGN IN', exact: true })).toHaveAttribute('href', '/api/sign-in');
+    await expect(page.getByRole('link', { name: 'SIGN IN', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(page.getByRole('button')).toHaveCount(0);
+  },
+  'door-not-invited': async (page) => {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('NOT INVITED');
+    const reason = page.getByText('a.friend.with.a.very.long.name@mail.example.com is not on the invite list.');
+    await expect(reason).toBeVisible();
+    // The address wraps inside its box. One that runs out of it would be text on the cavern, and the contrast
+    // check does not see it there.
+    expect(await reason.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true);
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(page.getByRole('button')).toHaveText(['SIGN OUT']);
+    await expect(page.getByRole('button', { name: 'SIGN OUT' })).toBeInViewport({ ratio: 1 });
   },
 };
 

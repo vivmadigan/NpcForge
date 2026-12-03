@@ -52,7 +52,7 @@ public class SavesApiTests
     {
         using var api = Holding(FourSaves);
 
-        var response = await api.CreateClient().GetAsync("/api/saves");
+        var response = await (await api.SignedInAsync()).GetAsync("/api/saves");
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -79,7 +79,7 @@ public class SavesApiTests
     {
         using var api = new ApiHost();
 
-        var response = await api.CreateClient().GetAsync("/api/saves");
+        var response = await (await api.SignedInAsync()).GetAsync("/api/saves");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(0, Parse(await response.Content.ReadAsStringAsync()).GetArrayLength());
@@ -90,7 +90,7 @@ public class SavesApiTests
     {
         using var api = Holding(TwoSavesWithSheets);
 
-        var response = await api.CreateClient().GetAsync("/api/saves/4");
+        var response = await (await api.SignedInAsync()).GetAsync("/api/saves/4");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var save = Parse(await response.Content.ReadAsStringAsync());
@@ -105,7 +105,7 @@ public class SavesApiTests
     {
         using var api = Holding(TwoSavesWithSheets);
 
-        var save = Parse(await api.CreateClient().GetStringAsync("/api/saves/5"));
+        var save = Parse(await (await api.SignedInAsync()).GetStringAsync("/api/saves/5"));
 
         Assert.Null(Text(save, "name"));
         Assert.Equal("An old save, with no name.", Text(save, "sheet"));
@@ -119,7 +119,7 @@ public class SavesApiTests
     {
         using var api = Holding(TwoSavesWithSheets);
 
-        var response = await api.CreateClient().GetAsync(path);
+        var response = await (await api.SignedInAsync()).GetAsync(path);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
@@ -138,7 +138,7 @@ public class SavesApiTests
     {
         using var api = Holding(TwoSavesWithSheets);
 
-        var response = await api.CreateClient().GetAsync(path);
+        var response = await (await api.SignedInAsync()).GetAsync(path);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -153,7 +153,9 @@ public class SavesApiTests
         using var api = new ApiHost(builder => builder.ConfigureTestServices(services =>
             services.AddSingleton<ICharacterStore>(new BrokenStore())));
 
-        var fault = await Assert.ThrowsAsync<InvalidOperationException>(() => api.CreateClient().GetAsync(path));
+        var client = await api.SignedInAsync();
+
+        var fault = await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetAsync(path));
 
         Assert.Equal("the store is broken", fault.Message);
     }

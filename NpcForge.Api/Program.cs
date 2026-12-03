@@ -1,5 +1,9 @@
+using System.Diagnostics;                           // UnreachableException
+using Microsoft.AspNetCore.Authentication;          // SignOutAsync
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;           // AuthorizationPolicyBuilder
+using Microsoft.AspNetCore.DataProtection;          // SetApplicationName
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.AI;
 using NpcForge;
 using NpcForge.Api;
 
@@ -15,6 +19,10 @@ if (string.IsNullOrWhiteSpace(database))
 
 // No retrying execution strategy: a save whose commit's answer was lost would be sent again and kept twice.
 builder.Services.AddDbContextFactory<SiteDb>(options => options.UseNpgsql(database));
+
+// Before AddDataProtection and AddAuthentication, because either brings a hosted service that loads the cookie's
+// keys. Hosted services start in the order they are registered, and in the other order the load asks a new
+// database for the keys before their table is there, and logs errors.
 builder.Services.AddHostedService<SiteDbMigration>();
 
 // EF's SQL lines are off, so the interviews' lines stay readable, and off at Error too: on a first start EF
@@ -22,34 +30,81 @@ builder.Services.AddHostedService<SiteDbMigration>();
 // fault is thrown as well, and the host logs that.
 builder.Logging.AddFilter(DbLoggerCategory.Database.Name, LogLevel.None);
 
-// One person's store for each request (ADR-021, decision 2). Until sign-in (row 6) everyone is this one
-// person, and the stand-in sign-in keeps the id, so the saves made here carry over.
-builder.Services.AddScoped<ICharacterStore>(services =>
-    new PostgresCharacterStore(services.GetRequiredService<IDbContextFactory<SiteDb>>(), "local"));
-
-// The model the forge calls, from the console's own defaults so the site calls the model the console
-// calls (ADR-019, decision 6). The seed fixes the dice of every interview, as --seed does the console's.
-var provider = builder.Configuration[ForgeSettings.Provider] ?? ModelClients.DefaultProvider;
-var model = builder.Configuration[ForgeSettings.Model] ?? ModelClients.DefaultModel;
+// The model the forge calls. The seed fixes the dice of every interview, as --seed does the console's.
+var model = ModelChoice.From(builder.Configuration);
+builder.Services.AddSingleton(model);
 var seed = builder.Configuration.GetValue<int?>(ForgeSettings.Seed);
-
-// A provider the API cannot build stops it here, as a missing tone file does, and not at the first
-// interview as a bare 500. Replay is the console's: it needs a recording, which the API has no setting for.
-if (provider is not ("stand-in" or "openai" or "anthropic"))
-    throw new InvalidOperationException(
-        $"{ForgeSettings.Provider} is \"{provider}\". The API calls stand-in, openai or anthropic.");
-
-// The stand-in is picked here, before ModelClients.Create, which knows no such provider, so the
-// console's providers do not change (ADR-019, decision 7). Any other provider is the console's, built
-// at the forge's first model call. The offline stop is read from configuration, which holds the
-// environment too, so a test can set it with a setting and not on its own process.
-builder.Services.AddSingleton(new ModelChoice(provider, model, provider == "stand-in"
-    ? () => new StandInChatClient()
-    : () => ModelClients.Create(provider, model, builder.Configuration,
-        offline: builder.Configuration[ModelClients.OfflineVariable] == "1")));
-
 builder.Services.AddSingleton(services => new Forge(
     services.GetRequiredService<ModelChoice>(), seed, services.GetRequiredService<ILogger<Forge>>()));
+
+// The sign-in is named and never a default, so no run signs people in by a way nobody chose (ADR-021, decision 3).
+var signIn = builder.Configuration[ForgeSettings.SignIn];
+if (signIn != StandInSignIn.Name)
+    throw new InvalidOperationException(
+        $"{ForgeSettings.SignIn} is \"{signIn}\". The only sign-in the API has is {StandInSignIn.Name}. The AppHost sets it.");
+
+// Two locks keep the stand-in sign-in, on which anyone can be anyone, off the deployed site (ADR-021,
+// decision 3). The first: it runs only with the stand-in model, and the deployed site always calls a paid one.
+if (!model.IsStandIn)
+    throw new InvalidOperationException(
+        $"{ForgeSettings.Provider} is \"{model.Provider}\", a paid model, and {ForgeSettings.SignIn} is {StandInSignIn.Name}, "
+        + "on which anyone can sign in as anyone. That sign-in runs only with the stand-in model.");
+
+// The second: neither stand-in runs in Azure Container Apps. Both are on by here, so it is one check.
+if (!string.IsNullOrWhiteSpace(builder.Configuration[ForgeSettings.ContainerApp]))
+    throw new InvalidOperationException(
+        $"{ForgeSettings.ContainerApp} is set, so this is Azure Container Apps, where the stand-in sign-in and the stand-in "
+        + "model never run.");
+
+// The keys that protect the cookie are in the database, so a restart signs nobody out (ADR-021, decision 2).
+// The app has a name of its own, because the default is the folder it runs from and every checkout shares the
+// one database. The keys are stored as they are, unencrypted, and the framework logs a warning when it makes one.
+builder.Services.AddDataProtection().SetApplicationName("npcforge").PersistKeysToDbContext<SiteDb>();
+
+// The cookie a sign-in leaves (ADR-021, decision 3). It has a name of its own, because the cookies of localhost
+// are shared by every port, and the framework's name by every ASP.NET app. It is persistent, so closing the
+// browser signs nobody out.
+//
+// What guards the writes: HttpOnly keeps the cookie from a page's script, and SameSite=Lax from a write that
+// another site sends. A "site" ignores ports, and on Azure's default domain another tenant may count as the
+// same one. The rest is JSON bodies, the preflight a PUT needs, and ids nobody can guess. A sign-out, or a
+// sign-in on the stand-in, can still be forced, and does no harm.
+//
+// Not signed in is a 401 and not invited a 403, each a problem as every fault is. The framework's own events
+// would answer some of these paths with a 302 to a page the site does not have.
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+{
+    options.Cookie.Name = "npcforge";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Events.OnSigningIn = signingIn =>
+    {
+        signingIn.Properties.IsPersistent = true;
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToLogin = refused =>
+        Problems.Of(StatusCodes.Status401Unauthorized, "Not signed in", "Sign in first.").ExecuteAsync(refused.HttpContext);
+    // Only a cookie this API wrote gets as far as a 403, and that cookie holds a person.
+    options.Events.OnRedirectToAccessDenied = refused =>
+        Problems.Of(StatusCodes.Status403Forbidden, "Not invited",
+            $"{Person.Of(refused.HttpContext.User)!.Email} is not on the invite list.").ExecuteAsync(refused.HttpContext);
+});
+
+// Who may ask, one rule for the whole API: a person, and on the list. A fallback policy holds for a route that
+// says nothing and for a path no route matches, so a new route is closed until it says it is open.
+var invited = new InviteList(builder.Configuration);
+builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPolicyBuilder()
+    .RequireAssertion(asking => Person.Of(asking.User) is { } person && invited.Holds(person.Email))
+    .Build());
+
+// The person asking, and that person's store, for each request (ADR-021, decision 2). No route filters by
+// person, because none is ever handed another person's saves.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped(services =>
+    Person.Of(services.GetRequiredService<IHttpContextAccessor>().HttpContext!.User)
+    ?? throw new UnreachableException("A route that takes a person is open to someone who is not signed in."));
+builder.Services.AddScoped<ICharacterStore>(services => new PostgresCharacterStore(
+    services.GetRequiredService<IDbContextFactory<SiteDb>>(), services.GetRequiredService<Person>().Id));
 
 // Every tone the dice can roll needs a file in the skill folder, and so does every field a scene can
 // leave out. A gap stops the API here, before an interview is paid for and not when a roll lands on it
@@ -58,6 +113,17 @@ ToneFiles.Require(Dice.Fields, [WriterInput.DefaultSkillDir]);
 NotGivenFiles.Require(Dice.Fields, [WriterInput.DefaultSkillDir]);
 
 var app = builder.Build();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+// The only open routes. Signing out is the API's own, whoever signs people in.
+StandInSignIn.Map(app);
+app.MapPost("/api/sign-out", async (HttpContext http) =>
+{
+    await http.SignOutAsync();
+    return Results.Redirect("/");
+}).AllowAnonymous();
 
 // The name arrives joined, as the console's list joins it. NamedCharacter.Full stays the one place that
 // does it (ADR-019, decision 3).
@@ -77,12 +143,16 @@ app.MapGet("/api/saves/{number:int}", async (int number, ICharacterStore store, 
         : Problems.Of(StatusCodes.Status404NotFound, "No such save", $"No save numbered {number}."));
 
 // The forge's four routes. Each only hands its arguments to Forge, which holds every rule.
-app.MapPost("/api/interviews", (SceneBody body, Forge forge, CancellationToken ct) => forge.StartAsync(body.Scene, ct));
+app.MapPost("/api/interviews", (SceneBody body, Person person, Forge forge, CancellationToken ct) =>
+    forge.StartAsync(person, body.Scene, ct));
 
-app.MapPost("/api/interviews/{id}/answers", (string id, AnswerBody body, Forge forge, CancellationToken ct) => forge.AnswerAsync(id, body.Text, ct));
+app.MapPost("/api/interviews/{id}/answers", (string id, AnswerBody body, Person person, Forge forge, CancellationToken ct) =>
+    forge.AnswerAsync(person, id, body.Text, ct));
 
-app.MapPost("/api/interviews/{id}/characters", (string id, Forge forge, CancellationToken ct) => forge.RollAsync(id, ct));
+app.MapPost("/api/interviews/{id}/characters", (string id, Person person, Forge forge, CancellationToken ct) =>
+    forge.RollAsync(person, id, ct));
 
-app.MapPut("/api/drafts/{id}/save", (string id, Forge forge, ICharacterStore store) => forge.SaveAsync(id, store));
+app.MapPut("/api/drafts/{id}/save", (string id, Person person, Forge forge, ICharacterStore store) =>
+    forge.SaveAsync(person, id, store));
 
 app.Run();

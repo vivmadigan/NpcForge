@@ -66,5 +66,5 @@ test('an opened save is BACK TO SAVED and the parchment, with no keep buttons', 
   await page.goto('/saved/13');
   await expect(page.getByRole('link', { name: 'BACK TO SAVED' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Character sheet' })).toBeVisible();
-  await expect(page.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
 });

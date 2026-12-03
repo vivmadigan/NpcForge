@@ -10,12 +10,27 @@ import { expect, test as base } from '@playwright/test';
 //
 // A test that makes the page throw on purpose says so with `test.use({ allowPageErrors: true })`, at
 // the top of its file or inside the `describe` that holds it. None does today.
-export const test = base.extend<{ allowPageErrors: boolean }>({
+//
+// The API answers nobody who is not signed in (ADR-021 decision 3), so each test's page starts signed in as
+// `local`, whose saves seedSaves.mjs puts in. A test of somebody else says who with
+// `test.use({ signedInAs: 'friend' })`, and of nobody with null. Each test has a browser context of its
+// own, so nothing it does to its cookie reaches another test.
+export const test = base.extend<{ allowPageErrors: boolean; signedInAs: string | null }>({
   allowPageErrors: [false, { option: true }],
+  signedInAs: ['local', { option: true }],
 
   // `page` is overridden, not wrapped in an auto fixture, so a test that never opens a page (the
   // pure-function specs) never pays for one.
-  page: async ({ page, allowPageErrors }, use) => {
+  page: async ({ page, allowPageErrors, signedInAs }, use) => {
+    // The form's own post, through the dev server, so the cookie is the one a visitor gets. The redirect
+    // is not followed, because a 302 is how the sign-in says yes: a blank name gets the form again as a 200.
+    if (signedInAs !== null) {
+      const answer = await page.request.post('/api/sign-in', { form: { name: signedInAs }, maxRedirects: 0 });
+      if (answer.status() !== 302) {
+        throw new Error(`Signing in as "${signedInAs}" answered ${answer.status()} and not 302: ${await answer.text()}`);
+      }
+    }
+
     const errors: Error[] = [];
     page.on('pageerror', (error) => errors.push(error));
 
