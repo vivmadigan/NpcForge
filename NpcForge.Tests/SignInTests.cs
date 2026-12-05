@@ -38,8 +38,8 @@ public class SignInTests
             },
             routes.ToHashSet());
 
-        // The last two match no route.
-        await Assert.AllAsync([.. routes, "GET /api/nothing", "GET /"], async route =>
+        // The rest match no route. The last two are the paths the OpenID Connect handler answers by default.
+        await Assert.AllAsync([.. routes, "GET /api/nothing", "GET /", "GET /signout-oidc", "GET /signout-callback-oidc"], async route =>
         {
             var words = route.Split(' ');
             var answer = await client.SendAsync(new HttpRequestMessage(new HttpMethod(words[0]), words[1]));
@@ -47,10 +47,18 @@ public class SignInTests
         });
     }
 
-    [Fact]
-    public async Task Every_route_and_every_path_with_no_route_is_a_401_problem_to_someone_not_signed_in()
+    // On both sign-ins, so External ID's scheme, added beside the cookie, is never the default challenge: no route
+    // sends someone who is not signed in to Microsoft, whatever its path.
+    [Theory]
+    [InlineData(StandInSignIn.Name)]
+    [InlineData(ExternalIdSignIn.Name)]
+    public async Task Every_route_and_every_path_with_no_route_is_a_401_problem_to_someone_not_signed_in(string signIn)
     {
-        using var api = new ApiHost();
+        using var api = new ApiHost(builder =>
+        {
+            if (signIn == ExternalIdSignIn.Name)
+                new FakeExternalId().Behind(builder);
+        });
 
         await EveryRouteAnswers(HttpStatusCode.Unauthorized, api, api.SignedOut());
     }
@@ -256,5 +264,6 @@ public class SignInTests
         var refusal = Assert.Throws<InvalidOperationException>(() => api.CreateClient());
 
         Assert.Contains(ForgeSettings.ContainerApp, refusal.Message);
+        Assert.Contains("the stand-in sign-in", refusal.Message);
     }
 }

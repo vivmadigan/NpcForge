@@ -15,8 +15,13 @@ public static class ForgeSettings
     // Fixes every interview's dice, as --seed fixes the console's. Unset is random.
     public const string Seed = "NPCFORGE_SEED";
 
-    // How people sign in. There is no default, and StandInSignIn.Name is the only value (ADR-021, decision 3).
+    // How people sign in: StandInSignIn.Name or ExternalIdSignIn.Name. There is no default (ADR-021, decision 3).
     public const string SignIn = "NPCFORGE_SIGN_IN";
+
+    // The secret the External ID sign-in redeems Microsoft's code with. On the owner's machine it is in the API's
+    // user secrets under this key, which the API reads only in Development. A section name, so no bare word another
+    // tool's variable could take. Only its name is ever printed (ADR-021, decision 3).
+    public const string ExternalIdSecret = "ExternalId:ClientSecret";
 
     // The email addresses that may use the site, between commas. Unset invites nobody (ADR-021, decision 3).
     public const string Invited = "NPCFORGE_INVITED";

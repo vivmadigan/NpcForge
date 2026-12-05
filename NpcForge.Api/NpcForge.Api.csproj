@@ -27,6 +27,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The External ID sign-in (ADR-021, decision 3). The version matches the other Microsoft.AspNetCore
+         reference, and it keeps the build's NuGet audit clean, transitive Microsoft.IdentityModel packages included. -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The website's back end: the core for every rule, the adapters for the model clients. The vendor
          packages come through the adapters, so none is named here (ADR-019, decision 1). -->
     <ProjectReference Include="..\NpcForge.Core\NpcForge.Core.csproj" />
