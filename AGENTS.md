@@ -179,7 +179,8 @@ npm --prefix NpcForge.Web run screenshots          # free: rewrites docs/design/
   sign-in, and with a paid model beside the stand-in sign-in, the only sign-in there is until External ID
   (ADR-021). The AppHost sets all of it. On its own, the API needs `ConnectionStrings__npcforge`,
   `NPCFORGE_SIGN_IN=stand-in` and `NPCFORGE_PROVIDER=stand-in`, and it lets in the email addresses in
-  `NPCFORGE_INVITED`.
+  `NPCFORGE_INVITED`. A run with no `NPCFORGE_INPUT_PRICE_PER_MILLION` and `NPCFORGE_OUTPUT_PRICE_PER_MILLION`
+  has no monthly cap, which only the stand-in may run without; `MonthlyCapTests` sets both.
 - The AppHost is free, because the API refuses a paid model. Its stand-in sign-in takes any name: `local`
   has the saves made before there was a sign-in, `friend` is the other one invited, and anybody else is
   not. A run of yours still sets `NPCFORGE_PROVIDER=stand-in`, `NPCFORGE_OFFLINE=1` and `NPCFORGE_SCRATCH=1`

@@ -14,8 +14,8 @@ NpcForge.slnx
 ├── NpcForge.Adapters  what two front ends share from the outside world: the model clients and their
 │                      default provider and model, record and replay, and the file store
 ├── NpcForge.Console   the app: flags, the lab, the save question, the list and the owner's characters.json
-├── NpcForge.Api       the website's API, a minimal API on the core: the sign-in, the saves in Postgres, and
-│                      the forge's interview, roll and save
+├── NpcForge.Api       the website's API, a minimal API on the core: the sign-in, the saves in Postgres, the
+│                      monthly caps, and the forge's interview, roll and save
 ├── NpcForge.AppHost   Aspire's AppHost: starts the database, the API and the pages with one command
 └── NpcForge.Tests     xUnit, free: fake models, the real dice and tools, the whole app against a recording,
                        the API run in-process, and the database store on a real Postgres
@@ -169,7 +169,8 @@ The forge's settings are in `ForgeSettings`, and AGENTS.md "Build and run" says 
 them. They carry the app's prefix because the host reads every environment variable as a setting. A
 provider the API cannot build stops it at start-up, and `replay` is the console's alone, because it
 needs a recording. `ModelChoice.From` reads the model's settings apart from `Program.cs`, because the
-API cannot start on a paid model yet and those rules still need a test.
+API cannot start on a paid model yet and those rules still need a test. It reads the model's two prices
+too, and refuses a paid model without them before the sign-in lock is reached ("Spending").
 
 The model client is made at the first model call, not at start-up, so the saved page works with no
 key, and a factory that throws is not kept, so a key set later is found without a restart. The API
@@ -189,7 +190,7 @@ the forge logs it, because the host never sees it. The spending cap and no name 
 message and the interviewer by the `record_answer` tool it is offered; the writer is the rest. It
 records only choice fields, so the interview asks for the Ask fields and the want ends up not given.
 It names inside the dice it is sent and returns one fixed sheet. Each response reports `TokensPerCall` tokens, so a test can reach
-the cap.
+the cap, with a quarter of them as output, so the monthly caps price it as they price a real answer.
 
 ### Who is asking
 
@@ -382,6 +383,19 @@ of `TokensPerSession`. The cap adds each response's
 may overshoot. It refuses streaming, which it could not count. Below the cap it passes every call
 through, so the replay sees nothing new. Every roll again draws on the same allowance, and the
 console reports the stop as `[app] stopped: <the cap's message> Nothing was saved.` with exit code 1.
+
+The site adds two caps in dollars for each UTC calendar month: one for each person and one for everyone
+together (ADR-021 decision 4). `MonthlyCap`, in `NpcForge.Api`, wraps each interview's client inside the
+run's token cap, so the core learns nothing of months, prices or people. Before each call it reads the
+month's rows of the `spend` table and refuses once the person's sum or the site's has reached its limit,
+with a `SpendingCapReachedException` that carries its own words ("Your $2.00 for November is used up. It
+resets on 1 December, UTC."). The run turns it into `Stopped`, as it does the token cap's. After each call it
+adds the answer's input and output tokens at the model's two prices, with one upsert, so two interviews
+charging at once both count. A closed tab does not cancel the charge, because the answer was paid for. A call
+in flight is not counted, so a person can overshoot by one call for each of their interviews running at once.
+An answer that does not report both counts is a fault, never free. The prices are on `ModelChoice`, and
+without them there is no monthly cap. Only the stand-in may have none, so a free run and the API's tests on
+no database have no monthly cap, and `MonthlyCapTests` sets prices and runs on Postgres.
 
 ## Writing guidance
 
