@@ -30,6 +30,10 @@ builder.Services.AddHostedService<SiteDbMigration>();
 // fault is thrown as well, and the host logs that.
 builder.Logging.AddFilter(DbLoggerCategory.Database.Name, LogLevel.None);
 
+// The host's request lines print each address with its query, and External ID's callback carries the code and
+// the state there, so they are off below Warning (ADR-021, decision 3).
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+
 // The model the forge calls. The seed fixes the dice of every interview, as --seed does the console's.
 var model = ModelChoice.From(builder.Configuration);
 builder.Services.AddSingleton(model);
@@ -59,22 +63,25 @@ builder.Services.AddSingleton(services =>
 
 // The sign-in is named and never a default, so no run signs people in by a way nobody chose (ADR-021, decision 3).
 var signIn = builder.Configuration[ForgeSettings.SignIn];
-if (signIn != StandInSignIn.Name)
+if (signIn is not (StandInSignIn.Name or ExternalIdSignIn.Name))
     throw new InvalidOperationException(
-        $"{ForgeSettings.SignIn} is \"{signIn}\". The only sign-in the API has is {StandInSignIn.Name}. The AppHost sets it.");
+        $"{ForgeSettings.SignIn} is \"{signIn}\". The API signs people in by {StandInSignIn.Name} or {ExternalIdSignIn.Name}. "
+        + "The AppHost sets it.");
+var standInSignIn = signIn == StandInSignIn.Name;
 
-// Two locks keep the stand-in sign-in, on which anyone can be anyone, off the deployed site (ADR-021,
-// decision 3). The first: it runs only with the stand-in model, and the deployed site always calls a paid one.
-if (!model.IsStandIn)
+// Two locks keep the stand-ins, on which anyone can be anyone, off the deployed site (ADR-021, decision 3). The
+// first: the stand-in sign-in runs only with the stand-in model, and the deployed site always calls a paid one.
+if (standInSignIn && !model.IsStandIn)
     throw new InvalidOperationException(
         $"{ForgeSettings.Provider} is \"{model.Provider}\", a paid model, and {ForgeSettings.SignIn} is {StandInSignIn.Name}, "
         + "on which anyone can sign in as anyone. That sign-in runs only with the stand-in model.");
 
-// The second: neither stand-in runs in Azure Container Apps. Both are on by here, so it is one check.
-if (!string.IsNullOrWhiteSpace(builder.Configuration[ForgeSettings.ContainerApp]))
+// The second: neither stand-in runs in Azure Container Apps. External ID runs beside the stand-in model on the
+// owner's machine and beside a paid one when deployed, so each stand-in is checked by itself.
+if (!string.IsNullOrWhiteSpace(builder.Configuration[ForgeSettings.ContainerApp]) && (standInSignIn || model.IsStandIn))
     throw new InvalidOperationException(
-        $"{ForgeSettings.ContainerApp} is set, so this is Azure Container Apps, where the stand-in sign-in and the stand-in "
-        + "model never run.");
+        $"{ForgeSettings.ContainerApp} is set, so this is Azure Container Apps, where "
+        + $"{(standInSignIn ? "the stand-in sign-in" : "the stand-in model")} never runs.");
 
 // The keys that protect the cookie are in the database, so a restart signs nobody out (ADR-021, decision 2).
 // The app has a name of its own, because the default is the folder it runs from and every checkout shares the
@@ -92,7 +99,7 @@ builder.Services.AddDataProtection().SetApplicationName("npcforge").PersistKeysT
 //
 // Not signed in is a 401 and not invited a 403, each a problem as every fault is. The framework's own events
 // would answer some of these paths with a 302 to a page the site does not have.
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
     options.Cookie.Name = "npcforge";
     options.Cookie.HttpOnly = true;
@@ -109,6 +116,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         Problems.Of(StatusCodes.Status403Forbidden, "Not invited",
             $"{Person.Of(refused.HttpContext.User)!.Email} is not on the invite list.").ExecuteAsync(refused.HttpContext);
 });
+
+// External ID's scheme sits beside the cookie and is never the default, so a call with no cookie stays a 401.
+if (!standInSignIn)
+    ExternalIdSignIn.Add(authentication, builder.Configuration);
 
 // Who may ask, one rule for the whole API: a person, and on the list. A fallback policy holds for a route that
 // says nothing and for a path no route matches, so a new route is closed until it says it is open.
@@ -137,8 +148,12 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// The only open routes. Signing out is the API's own, whoever signs people in.
-StandInSignIn.Map(app);
+// The only open routes. Signing out is the API's own, whoever signs people in. With External ID the stand-in's
+// POST is never mapped, so no name signs anybody in.
+if (standInSignIn)
+    StandInSignIn.Map(app);
+else
+    ExternalIdSignIn.Map(app);
 app.MapPost("/api/sign-out", async (HttpContext http) =>
 {
     await http.SignOutAsync();

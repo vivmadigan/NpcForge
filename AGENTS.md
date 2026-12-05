@@ -149,6 +149,7 @@ dotnet run --project NpcForge.Console -- --list    # no model call: every save, 
 dotnet run --project NpcForge.Console              # paid: OpenAI, default model
 dotnet run --project NpcForge.Console -- --provider anthropic --model claude-opus-5   # paid
 dotnet run --project NpcForge.AppHost              # starts Postgres, NpcForge.Api and the pages; needs Docker; the dashboard's address is in its output; free, on the stand-in model and the stand-in sign-in (below)
+dotnet run --project NpcForge.AppHost --launch-profile external-id   # the same, signing in through my External ID tenant; still free, on the stand-in model
 npm --prefix NpcForge.Web start                    # the pages alone, at localhost:5173; installs first; every call needs the API at localhost:5180, and a page shows its failure state without it
 npm --prefix NpcForge.Web test                     # free: type check, then the browser tests on their own API, on the stand-in model and a Postgres container, and dev server; needs the .NET SDK and Docker; first run downloads Chromium
 npm --prefix NpcForge.Web run screenshots          # free: rewrites docs/design/epic-13/*.png; npm test never does
@@ -176,17 +177,20 @@ npm --prefix NpcForge.Web run screenshots          # free: rewrites docs/design/
   `npm --prefix NpcForge.Web test` for the pages. They do not replace the runs on Windows, because only
   Windows checks the rule that a saves path names its drive. `global.json` keeps both on SDK 10.
 - The API refuses to start without the database its connection string `npcforge` names, without a
-  sign-in, and with a paid model beside the stand-in sign-in, the only sign-in there is until External ID
-  (ADR-021). The AppHost sets all of it. On its own, the API needs `ConnectionStrings__npcforge`,
-  `NPCFORGE_SIGN_IN=stand-in` and `NPCFORGE_PROVIDER=stand-in`, and it lets in the email addresses in
-  `NPCFORGE_INVITED`. A run with no `NPCFORGE_INPUT_PRICE_PER_MILLION` and `NPCFORGE_OUTPUT_PRICE_PER_MILLION`
+  sign-in, and with a paid model beside the stand-in sign-in (ADR-021). `NPCFORGE_SIGN_IN` is `stand-in` or
+  `external-id`, and External ID also needs `ExternalId:ClientSecret`, which is in the API's user secrets on my
+  machine beside my address in `NPCFORGE_INVITED`. The AppHost sets the rest. On its own, the API needs
+  `ConnectionStrings__npcforge`, `NPCFORGE_SIGN_IN=stand-in` and `NPCFORGE_PROVIDER=stand-in`, and it lets in
+  the email addresses in `NPCFORGE_INVITED`. A run with no `NPCFORGE_INPUT_PRICE_PER_MILLION` and `NPCFORGE_OUTPUT_PRICE_PER_MILLION`
   has no monthly cap, which only the stand-in may run without; `MonthlyCapTests` gives its stand-in prices.
-- The AppHost is free, because the API refuses a paid model. Its stand-in sign-in takes any name: `local`
-  has the saves made before there was a sign-in, `friend` is the other one invited, and anybody else is
-  not. A run of yours still sets `NPCFORGE_PROVIDER=stand-in`, `NPCFORGE_OFFLINE=1` and `NPCFORGE_SCRATCH=1`
-  before `dotnet run --project NpcForge.AppHost`. The AppHost's environment passes through to the API, so
-  the first two reach it. `NPCFORGE_SCRATCH` is the AppHost's own: the database starts empty and goes with
-  its container. `NPCFORGE_SEED=<n>` fixes the dice.
+- The AppHost is free: it runs the stand-in model unless its environment names another. Its stand-in sign-in
+  takes any name: `local` has the saves made before there was a sign-in, `friend` is the other one invited, and
+  anybody else is not. A run of yours still sets `NPCFORGE_PROVIDER=stand-in`, `NPCFORGE_OFFLINE=1` and
+  `NPCFORGE_SCRATCH=1` before `dotnet run --project NpcForge.AppHost`. The AppHost's environment passes through
+  to the API, so the first two reach it. `NPCFORGE_SCRATCH` is the AppHost's own: the database starts empty and
+  goes with its container. `NPCFORGE_SEED=<n>` fixes the dice. A run of yours with External ID also sets
+  `ExternalId__ClientSecret=not-used`, which comes after the API's user secrets, so the API never redeems a code
+  with my secret. It stops at Microsoft's sign-in page: no agent signs in, and only I sign in as myself.
 - To change a table, edit `NpcForge.Api/SiteDb.cs`, then in Git Bash run `dotnet tool restore` once and
   `NPCFORGE_SIGN_IN=stand-in NPCFORGE_PROVIDER=stand-in ConnectionStrings__npcforge=Host=unused dotnet ef migrations add <Name> --project NpcForge.Api`.
   It reaches no database. The API applies a new migration when it next starts.
@@ -214,7 +218,7 @@ npm --prefix NpcForge.Web run screenshots          # free: rewrites docs/design/
 | --- | --- |
 | `README.md` | What NpcForge is, and why it is shaped this way |
 | `ROADMAP.md` | What's next, as epics, with a template for writing one |
-| `NpcForge.Api/` | The website's API: a minimal API over the core. It signs people in, serves the saves, the interview, the roll and the save of a draft, and holds the database store, the stand-in model and the stand-in sign-in |
+| `NpcForge.Api/` | The website's API: a minimal API over the core. It signs people in through External ID, serves the saves, the interview, the roll and the save of a draft, and holds the database store, the stand-in model and the stand-in sign-in |
 | `NpcForge.AppHost/` | Aspire's AppHost. `dotnet run --project NpcForge.AppHost` starts the database, the API and the pages |
 | `NpcForge.Web/` | The website's pages: Vite, React, TypeScript and their Playwright tests. Both pages call the API for everything; `src/madeUp/` holds only the named states' data |
 | `docs/architecture.md` | How it fits together, and behaviour worth knowing |

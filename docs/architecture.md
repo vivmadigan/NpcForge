@@ -135,7 +135,9 @@ each fault's status:
 
 | Route | Answers |
 | --- | --- |
-| `GET` and `POST /api/sign-in` | The stand-in's form, then the cookie and the forge page |
+| `GET /api/sign-in` | The stand-in's form, or with External ID a redirect to Microsoft's sign-in page |
+| `POST /api/sign-in` | The stand-in's cookie, then the forge page. Not there with External ID |
+| `GET /api/signin-oidc` | External ID's way back: the cookie, then the forge page. The sign-in's handler answers it, so it is no route |
 | `POST /api/sign-out` | The cookie gone, and the forge page, which is then the door |
 | `GET /api/saves` | Every save in number order: number, joined name, occupation and setting, never the text |
 | `GET /api/saves/{number}` | One save: number, joined name and sheet |
@@ -215,6 +217,19 @@ no token.
   keep it off the deployed site: it refuses any model but the stand-in, and neither stand-in starts where
   Azure Container Apps runs the API. Its addresses all end in `@example.com`, so it can be no real friend.
   `local` is the one person everyone was before there was a sign-in.
+- **External ID signs a person in through the owner's tenant** (`ExternalIdSignIn`, ADR-021 as amended
+  2026-12-05). The API runs OpenID Connect, takes the token's `oid` as the person's id and its `email` as their
+  address, keeps no token, and writes the same cookie the stand-in does, so nothing after the sign-in knows which
+  way a person came in. Only `GET /api/sign-in` sends a person to Microsoft. The cookie stays the default
+  challenge, so a call with no cookie is still a 401 and never a redirect.
+- **The return address is the page's, through the dev server.** The handler builds Microsoft's `redirect_uri`
+  from the Host it is sent, so `vite.config.ts` forwards `/api` with the browser's Host (`changeOrigin: false`).
+  With the API's own Host the person would come back to the API's port, where no page is. Microsoft matches the
+  registered `http://localhost:5173/api/signin-oidc` on any localhost port, so the AppHost's pages match it too.
+- **Every External ID sign-in asks for the password**, because signing out ends only the site's cookie and
+  Microsoft's own session stays. So the not-invited door's "sign in with another address" works.
+- **The client secret expires 180 days after 2026-12-05.** After that Microsoft refuses it when the API redeems
+  the code, every sign-in ends back on the door, and the API's log names the reason.
 
 ### The AppHost
 
@@ -222,10 +237,13 @@ no token.
 pages; the dashboard's address and login are in its output. The pages come in through `AddViteApp`.
 Aspire adds its own `--port` to the dev script and Vite honours the last one, so under the AppHost the
 pages take a port Aspire picks, while `npm start` keeps its fixed 5173. The API listens behind Aspire's
-proxy on its launch profile's port. The AppHost's launch profile is http only, so no development
+proxy on its launch profile's port. The AppHost's launch profiles are http only, so no development
 certificate is needed. The AppHost's environment passes through to the API, which is how AGENTS.md's free
 run works. In a run, and never in a publish, the AppHost starts the API on both stand-ins and invites
-`local` and `friend`, unless its environment says otherwise.
+`local` and `friend`, unless its environment says otherwise. Its launch profile `external-id` signs people in
+through the owner's tenant, still on the stand-in model. Then the AppHost sets no invite list, so the API reads
+`NPCFORGE_INVITED` from its user secrets, beside the client secret, and the owner's address stays out of this
+public repository.
 ADR-020 pins Aspire's version, and `Directory.Build.props` makes a NuGet audit advisory of
 moderate or higher a build error in every project, so a vulnerable pin fails the build.
 

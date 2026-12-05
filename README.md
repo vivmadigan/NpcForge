@@ -104,15 +104,16 @@ character alone.
 ## Status
 
 Works end to end on OpenAI and Anthropic, from the console. The website runs on my machine, where each
-person signs in and keeps their own characters. Until it has a real sign-in, it runs on a free stand-in model
-only; on a paid one, what each person and everyone together may spend is capped in dollars each month. You describe a scene, the interview asks only for a missing place or role, the dice settle the brief, a
+person signs in through Microsoft Entra External ID and keeps their own characters. A free run is on the
+stand-in model, and signs in through a stand-in or through External ID. On a paid model, what each person and everyone together may spend is capped in
+dollars each month. You describe a scene, the interview asks only for a missing place or role, the dice settle the brief, a
 namer names the character inside its dice, and a writer writes a sheet that opens with a passage to
 read to your players. Then you save it, roll again for the same scene, or leave.
 `dotnet run --project NpcForge.AppHost` starts the website; the console's `--list` and `--load` open
 any of its own saves for free, and `--lab` compares writers side by side or blind. A recorded run replays the
 whole app in the free tests, so a change can be checked without paying.
 
-Next: a real sign-in and the deploy, so friends can use it, then editing a saved character.
+Next: the deploy, so friends can use it, then editing a saved character.
 What each epic proved is in [docs/architecture.md](docs/architecture.md) "How it was built", and what
 comes next is in [ROADMAP.md](ROADMAP.md).
 
