@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.Cookies;  // CookieAuthenticationOptions
 using Microsoft.AspNetCore.Hosting;             // UseSetting
 using Microsoft.AspNetCore.TestHost;            // ConfigureTestServices
 using Microsoft.EntityFrameworkCore;
@@ -47,6 +48,12 @@ public class MonthlyCapTests(PostgresServer postgres)
             {
                 services.AddSingleton(new ModelChoice("stand-in", Model, () => model, Dollars));
                 services.AddSingleton<TimeProvider>(new FixedClock());
+
+                // The cookie keeps the real clock. On the fixed one it would expire 14 days after it, and the test's
+                // client judges that by the real date, so from 14 December 2026 it would drop the cookie and every
+                // test here that signs in would get a 401 (lesson 024).
+                services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme,
+                    options => options.TimeProvider = TimeProvider.System);
             });
         }, postgres.ConnectionString(database));
 

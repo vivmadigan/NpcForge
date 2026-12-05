@@ -40,8 +40,9 @@ var seed = builder.Configuration.GetValue<int?>(ForgeSettings.Seed);
 var perPerson = ForgeSettings.Dollars(builder.Configuration, ForgeSettings.MonthlyCapPerPerson) ?? MonthlyCap.PerPersonByDefault;
 var total = ForgeSettings.Dollars(builder.Configuration, ForgeSettings.MonthlyCapTotal) ?? MonthlyCap.TotalByDefault;
 
-// The API's one clock, which the caps' month comes from. The cookie's handler reads it too, so a test that fixes
-// the month fixes the sign-in's. Before AddAuthentication, which only adds the system clock when none is there.
+// The API's one clock, which the caps' month comes from. Before AddAuthentication, which only adds the system clock
+// when none is there, so the cookie's handler reads this one too. A test that fixes the clock gives the cookie the
+// real one back, or the cookie expires by a date the test's client judges by the real clock (lesson 024).
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddSingleton(services =>
