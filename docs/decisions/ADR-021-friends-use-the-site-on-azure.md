@@ -39,13 +39,14 @@
   neither, and a paid model with neither stops the API before the sign-in lock does. No prices means no
   monthly cap, which only the stand-in may have, so the API's tests on no database run with none and the
   caps' own tests run on Postgres. The limits are `NPCFORGE_MONTHLY_CAP_PER_PERSON` and
-  `NPCFORGE_MONTHLY_CAP_TOTAL`, $2 and $10 when unset. A set one, a price too, must be a number above zero,
-  such as 2 or 0.10, with a point and not a comma, so a blank one stops the API, which row 9's parameters must
-  not pass. An answer that does not report both its input and its output tokens is a fault that stops the run,
-  so it is never counted as nothing, and that one answer, already paid for, goes uncounted. The stand-in
-  reports a quarter of its tokens as output. The `spend` table is keyed by month and then person, and a charge is one
-  upsert that a closed tab does not cancel. The month is UTC, from `TimeProvider`. The site's words are
-  "The site's $10.00 for November is used up." `Forge` became internal.
+  `NPCFORGE_MONTHLY_CAP_TOTAL`, $2 and $10 when unset. A set one, a price too, must be a number above
+  zero, such as 2 or 0.10, with a point and not a comma, so a blank one stops the API, which row 9's
+  parameters must not pass. An answer that does not report both its input and its output tokens is a
+  fault that stops the run, so it is never counted as nothing, and that one answer, already paid for,
+  goes uncounted. The stand-in reports a quarter of its tokens as output. The `spend` table is keyed by
+  month and then person, and a charge is one upsert that a closed tab does not cancel. The month is UTC,
+  from `TimeProvider`. The site's words are "The site's $10.00 for November is used up." `Forge` became
+  internal.
 - **Date:** 2026-11-27
 - **Supersedes:** no record whole. It amends ADR-014 (decisions 3, 4 and 7, and three
   consequences), ADR-016 (decision 4), ADR-017 (decisions 2 and 3) and ADR-019 (decisions 2 to 10,
