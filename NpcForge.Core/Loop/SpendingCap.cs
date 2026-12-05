@@ -36,7 +36,15 @@ public sealed class SpendingCap(IChatClient inner, long maxTokens) : DelegatingC
         => throw new NotSupportedException("SpendingCap counts whole responses only; the app never streams.");
 }
 
-public sealed class SpendingCapReachedException(long spent, long cap)
+// A cap refuses with its own words, and the run turns any of them into its Stopped outcome. The message is
+// the primary constructor so a cap the core knows nothing of, the API's monthly dollars (ADR-021, decision 4),
+// can say why in months and dollars, which the core never learns. The token cap's words are the second.
+public sealed class SpendingCapReachedException(string message) : InvalidOperationException(message)
+{
     // Invariant, as the lab's confirmation is: the app speaks English whatever the machine's culture.
-    : InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
-        $"Spending cap reached: this session has used {spent:N0} tokens of {cap:N0}. Nothing more is sent to the model."));
+    public SpendingCapReachedException(long spent, long cap)
+        : this(string.Create(CultureInfo.InvariantCulture,
+            $"Spending cap reached: this session has used {spent:N0} tokens of {cap:N0}. Nothing more is sent to the model."))
+    {
+    }
+}

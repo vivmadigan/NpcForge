@@ -42,6 +42,17 @@ public class SpendingCapTests
         Assert.Equal(200_000, SpendingCap.TokensPerSession);
     }
 
+    // The page shows a stop's words as they are, so the token cap's are pinned, and a cap that is not
+    // the core's (the API's monthly one, ADR-021 decision 4) is carried to the page untouched.
+    [Fact]
+    public void The_token_cap_keeps_its_words_and_a_message_is_carried_as_given()
+    {
+        Assert.Equal(
+            "Spending cap reached: this session has used 2,500 tokens of 200,000. Nothing more is sent to the model.",
+            new SpendingCapReachedException(2_500, SpendingCap.TokensPerSession).Message);
+        Assert.Equal("Whatever a cap says.", new SpendingCapReachedException("Whatever a cap says.").Message);
+    }
+
     // Reports the same usage on every call. Told to, it asks for a tool every time, so a loop
     // never ends on its own.
     private sealed class CountingChatClient(long tokensPerCall, bool callsTool = false) : IChatClient
