@@ -17,11 +17,13 @@ const within = <T>(wait: Promise<T>) =>
 let api: Server;
 let pages: ViteDevServer;
 let toPage: ServerResponse;
+let host: string | undefined;
 let page: AbortController;
 let next: () => Promise<string | undefined>;
 
 test.beforeEach(async () => {
-  api = createApi((_, response) => {
+  api = createApi((request, response) => {
+    host = request.headers.host;
     toPage = response;
     response.writeHead(200, { 'Content-Type': 'text/event-stream' });
     response.write('event: one\n\n');
@@ -58,6 +60,13 @@ test('the dev server passes each event on as it comes, and a closed page reaches
   const closed = new Promise<string>((resolve) => toPage.on('close', () => resolve('closed')));
   page.abort();
   expect(await within(closed)).toBe('closed');
+});
+
+// ADR-021 decision 3: the External ID sign-in builds the redirect_uri it sends Microsoft from the Host it is
+// given, and Microsoft checks that address against the app registration. The API must see the page's own.
+test('the dev server hands the API the address the page used', async () => {
+  expect(await within(next())).toBe('event: one\n\n');
+  expect(host).toBe(`localhost:${portOf(pages.httpServer!)}`);
 });
 
 test('an API that is cut off in the middle of its answer ends the one the page is reading', async () => {

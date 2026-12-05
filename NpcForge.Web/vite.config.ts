@@ -10,7 +10,10 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: process.env.API_HTTP || 'http://localhost:5180',
-        changeOrigin: true, // as Vite sets it for an entry that is only an address
+        // ADR-021 decision 3: the API sees the address the page used, so the External ID sign-in sends Microsoft a
+        // redirect_uri on the page's port and not the API's own. The sign-in builds it from the Host it is given, and
+        // Microsoft checks it against the app registration, so a Host nobody registered ends on Microsoft's error page.
+        changeOrigin: false,
         // ADR-019 decision 4: an API that gives no answer must end in the failure state. Once the first
         // byte is out, the proxy leaves the page's answer open when the API's is cut off, and a wait
         // would never end (lesson 023).
