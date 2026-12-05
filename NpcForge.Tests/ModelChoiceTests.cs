@@ -33,9 +33,69 @@ public class ModelChoiceTests
         var expected = Assert.Throws<InvalidOperationException>(() => ModelClients.Create("openai", Model, Settings(), offline: true)).Message;
 
         var choice = ModelChoice.From(Settings(
-            (ForgeSettings.Provider, "openai"), (ForgeSettings.Model, Model), (ModelClients.OfflineVariable, "1")));
+            (ForgeSettings.Provider, "openai"), (ForgeSettings.Model, Model), (ModelClients.OfflineVariable, "1"),
+            (ForgeSettings.InputPrice, "0.10"), (ForgeSettings.OutputPrice, "0.50")));
 
         Assert.Equal(("openai", Model), (choice.Provider, choice.Model));
         Assert.Equal(expected, Assert.Throws<InvalidOperationException>(() => choice.Create()).Message);
+    }
+
+    // The settings of one provider with the prices that are given, and none for a price that is null.
+    private static IConfiguration Priced(string provider, string? input, string? output)
+    {
+        var settings = new List<(string Name, string Value)> { (ForgeSettings.Provider, provider) };
+        if (input is not null)
+            settings.Add((ForgeSettings.InputPrice, input));
+        if (output is not null)
+            settings.Add((ForgeSettings.OutputPrice, output));
+        return Settings([.. settings]);
+    }
+
+    // ADR-021, decision 4: the monthly caps count in dollars, so a paid model with no prices would spend with no
+    // cap. Both prices or neither, and the stand-in alone may have neither. The words are not the sign-in lock's,
+    // so SignInTests' paid-model test goes red only for the lock (lesson 004).
+    [Theory]
+    [InlineData("openai", null, null)]
+    [InlineData("openai", "0.10", null)]
+    [InlineData("anthropic", null, "0.50")]
+    [InlineData("stand-in", "0.10", null)]
+    public void A_model_without_both_its_prices_is_refused_unless_it_is_the_stand_in_with_neither(
+        string provider, string? input, string? output)
+    {
+        var refused = Assert.Throws<InvalidOperationException>(() => ModelChoice.From(Priced(provider, input, output)));
+
+        Assert.Contains(ForgeSettings.InputPrice, refused.Message);
+        Assert.Contains(ForgeSettings.OutputPrice, refused.Message);
+        Assert.DoesNotContain("a paid model", refused.Message);
+    }
+
+    [Fact]
+    public void Both_prices_are_read_in_dollars_per_million_for_any_provider()
+    {
+        Assert.Equal(new Prices(0.10m, 0.50m), ModelChoice.From(Priced("openai", "0.10", "0.50")).Prices);
+        Assert.Equal(new Prices(3m, 15m), ModelChoice.From(Priced("anthropic", "3", "15")).Prices);
+        Assert.Equal(new Prices(0.5m, 2m), ModelChoice.From(Priced("stand-in", "0.5", "2")).Prices);
+    }
+
+    [Fact]
+    public void The_stand_in_with_neither_price_has_no_prices_so_no_monthly_cap()
+    {
+        Assert.Null(ModelChoice.From(Priced("stand-in", null, null)).Prices);
+    }
+
+    // A price in a culture's own writing would be read as ten, and a zero or negative one makes the call free,
+    // so the cap could never be reached. Refused as the API starts, naming the setting.
+    [Theory]
+    [InlineData("0,10")]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("ten")]
+    [InlineData("")]
+    public void A_price_that_is_not_a_positive_amount_written_with_a_point_is_refused_by_name(string input)
+    {
+        var refused = Assert.Throws<InvalidOperationException>(() => ModelChoice.From(Priced("stand-in", input, "0.50")));
+
+        Assert.Contains(ForgeSettings.InputPrice, refused.Message);
+        Assert.Contains($"\"{input}\"", refused.Message);
     }
 }

@@ -559,7 +559,7 @@ public class ForgeApiTests
     // A forge, and an interview of the real run and the real dice, for what no request can be made to reach.
     private static async Task<(Forge, Forge.Interview)> OffTheWire(IChatClient model)
     {
-        var forge = new Forge(new ModelChoice("stand-in", Model, () => model), Seed, NullLogger<Forge>.Instance);
+        var forge = new Forge(new ModelChoice("stand-in", Model, () => model), null, Seed, NullLogger<Forge>.Instance);
         var report = new ApiReport(NullLogger.Instance, "off the wire");
         var run = new CharacterRun(model, "stand-in", Model, Seed, report);
         var read = Assert.IsType<Read.Drafted>(await run.ReadAsync(Scene, CancellationToken.None));

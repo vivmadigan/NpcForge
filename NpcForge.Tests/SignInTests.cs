@@ -208,11 +208,33 @@ public class SignInTests
         Assert.Contains($"{ForgeSettings.SignIn} is \"{signIn}\"", refusal.Message);
     }
 
-    // The offline stop is the second one, so a lost lock still reaches no paid model.
+    // The offline stop is the second one, so a lost lock still reaches no paid model. Both prices are set, or
+    // the API would stop on the missing prices first and this would not reach the lock (lesson 004).
     [Theory]
     [InlineData("openai")]
     [InlineData("anthropic")]
     public void The_stand_in_sign_in_refuses_to_start_with_a_paid_model(string provider)
+    {
+        using var api = new ApiHost(builder =>
+        {
+            builder.UseSetting(ForgeSettings.Provider, provider);
+            builder.UseSetting(ForgeSettings.InputPrice, "0.10");
+            builder.UseSetting(ForgeSettings.OutputPrice, "0.50");
+            builder.UseSetting(ModelClients.OfflineVariable, "1");
+        });
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => api.CreateClient());
+
+        Assert.Contains($"{ForgeSettings.Provider} is \"{provider}\", a paid model", refusal.Message);
+    }
+
+    // ADR-021, decision 4: the API refuses to start on a paid model without its prices. It is read before the
+    // sign-in is asked for, so the refusal is the prices' and not the lock's, and the offline stop is the second
+    // stop here too: nothing paid is built.
+    [Theory]
+    [InlineData("openai")]
+    [InlineData("anthropic")]
+    public void The_API_refuses_to_start_with_a_paid_model_and_no_prices(string provider)
     {
         using var api = new ApiHost(builder =>
         {
@@ -222,7 +244,8 @@ public class SignInTests
 
         var refusal = Assert.Throws<InvalidOperationException>(() => api.CreateClient());
 
-        Assert.Contains($"{ForgeSettings.Provider} is \"{provider}\", a paid model", refusal.Message);
+        Assert.Contains(ForgeSettings.InputPrice, refusal.Message);
+        Assert.Contains(ForgeSettings.OutputPrice, refusal.Message);
     }
 
     [Fact]

@@ -34,8 +34,28 @@ builder.Logging.AddFilter(DbLoggerCategory.Database.Name, LogLevel.None);
 var model = ModelChoice.From(builder.Configuration);
 builder.Services.AddSingleton(model);
 var seed = builder.Configuration.GetValue<int?>(ForgeSettings.Seed);
-builder.Services.AddSingleton(services => new Forge(
-    services.GetRequiredService<ModelChoice>(), seed, services.GetRequiredService<ILogger<Forge>>()));
+
+// The monthly caps' limits (ADR-021, decision 4), read here, so a limit that is not an amount of dollars stops the
+// API as it starts and not at the first interview.
+var perPerson = ForgeSettings.Dollars(builder.Configuration, ForgeSettings.MonthlyCapPerPerson) ?? MonthlyCap.PerPersonByDefault;
+var total = ForgeSettings.Dollars(builder.Configuration, ForgeSettings.MonthlyCapTotal) ?? MonthlyCap.TotalByDefault;
+
+// The API's one clock, which the caps' month comes from. Before AddAuthentication, which only adds the system clock
+// when none is there, so the cookie's handler reads this one too. A test that fixes the clock gives the cookie the
+// real one back, or the cookie expires by a date the test's client judges by the real clock (lesson 024).
+builder.Services.AddSingleton(TimeProvider.System);
+
+builder.Services.AddSingleton(services =>
+{
+    var chosen = services.GetRequiredService<ModelChoice>();
+
+    // No prices, no cap: nothing the model answers costs anything, so no limit could be reached. Only the stand-in
+    // may have no prices (ModelChoice.From), so no paid call goes uncapped.
+    var cap = chosen.Prices is { } prices
+        ? new MonthlyCap(prices, perPerson, total, services.GetRequiredService<IDbContextFactory<SiteDb>>(), services.GetRequiredService<TimeProvider>())
+        : null;
+    return new Forge(chosen, cap, seed, services.GetRequiredService<ILogger<Forge>>());
+});
 
 // The sign-in is named and never a default, so no run signs people in by a way nobody chose (ADR-021, decision 3).
 var signIn = builder.Configuration[ForgeSettings.SignIn];
