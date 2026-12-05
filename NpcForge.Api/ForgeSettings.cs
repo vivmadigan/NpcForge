@@ -39,9 +39,10 @@ public static class ForgeSettings
     public const string MonthlyCapTotal = "NPCFORGE_MONTHLY_CAP_TOTAL";
 
     // A setting that is an amount of dollars: null when unset, so the caller's default applies. Anything else
-    // must be a positive number with a decimal point, in the invariant culture. Not "0,10", which a culture that
-    // writes its point as a comma would read as ten, and not zero, which would make a price free or a cap
-    // unreachable. Read as the API starts, so a bad value stops it there and names the setting.
+    // must be a number above zero, such as 2 or 0.10, with a point and never a comma for its decimals, in the
+    // invariant culture. Not "0,10", which a culture that writes its point as a comma would read as ten, and not
+    // zero, which would make a price free or a cap unreachable. Read as the API starts, so a bad value stops it
+    // there and names the setting.
     public static decimal? Dollars(IConfiguration settings, string name)
     {
         if (settings[name] is not { } text)
@@ -49,7 +50,7 @@ public static class ForgeSettings
 
         if (!decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var dollars) || dollars <= 0)
             throw new InvalidOperationException(
-                $"{name} is \"{text}\". It is an amount of dollars, a number above zero with a decimal point, such as 0.10 or 2.");
+                $"{name} is \"{text}\". It is an amount of dollars above zero, such as 0.10 or 2, with a point and not a comma.");
         return dollars;
     }
 }

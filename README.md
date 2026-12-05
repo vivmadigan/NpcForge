@@ -104,8 +104,8 @@ character alone.
 ## Status
 
 Works end to end on OpenAI and Anthropic, from the console. The website runs on my machine, where each
-person signs in and keeps their own characters, and what each person and everyone together may spend on the
-model is capped in dollars each month. Until it has a real sign-in, it runs on a free stand-in model only. You describe a scene, the interview asks only for a missing place or role, the dice settle the brief, a
+person signs in and keeps their own characters. Until it has a real sign-in, it runs on a free stand-in model
+only; on a paid one, what each person and everyone together may spend is capped in dollars each month. You describe a scene, the interview asks only for a missing place or role, the dice settle the brief, a
 namer names the character inside its dice, and a writer writes a sheet that opens with a passage to
 read to your players. Then you save it, roll again for the same scene, or leave.
 `dotnet run --project NpcForge.AppHost` starts the website; the console's `--list` and `--load` open

@@ -91,7 +91,7 @@ public class ModelChoiceTests
     [InlineData("-1")]
     [InlineData("ten")]
     [InlineData("")]
-    public void A_price_that_is_not_a_positive_number_with_a_point_is_refused_by_name(string input)
+    public void A_price_that_is_not_a_positive_amount_written_with_a_point_is_refused_by_name(string input)
     {
         var refused = Assert.Throws<InvalidOperationException>(() => ModelChoice.From(Priced("stand-in", input, "0.50")));
 

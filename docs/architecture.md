@@ -393,7 +393,8 @@ resets on 1 December, UTC."). The run turns it into `Stopped`, as it does the to
 adds the answer's input and output tokens at the model's two prices, with one upsert, so two interviews
 charging at once both count. A closed tab does not cancel the charge, because the answer was paid for. A call
 in flight is not counted, so a person can overshoot by one call for each of their interviews running at once.
-An answer that does not report both counts is a fault, never free. The prices are on `ModelChoice`, and
+An answer that does not report both counts is a fault that stops the run, never counted as nothing; that one
+answer was paid for and is not counted. The prices are on `ModelChoice`, and
 without them there is no monthly cap. Only the stand-in may have none, so a free run and the API's tests on
 no database have no monthly cap, and `MonthlyCapTests` sets prices and runs on Postgres.
 

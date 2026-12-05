@@ -46,7 +46,7 @@ public class PricesTests
     [InlineData(null, null, 3_000_000L)]
     [InlineData(1_000_000L, null, 3_000_000L)]
     [InlineData(null, 2_000_000L, 3_000_000L)]
-    public void An_answer_without_both_counts_is_a_fault_and_never_free(long? input, long? output, long? total)
+    public void An_answer_without_both_counts_is_a_fault_and_never_counted_as_nothing(long? input, long? output, long? total)
     {
         var usage = new UsageDetails { InputTokenCount = input, OutputTokenCount = output, TotalTokenCount = total };
 
@@ -54,7 +54,7 @@ public class PricesTests
     }
 
     [Fact]
-    public void An_answer_with_no_usage_at_all_is_a_fault_and_never_free()
+    public void An_answer_with_no_usage_at_all_is_a_fault_and_never_counted_as_nothing()
     {
         Assert.Throws<InvalidOperationException>(() => Priced.CostOf(null));
     }
