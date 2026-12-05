@@ -17,7 +17,9 @@ public sealed class StandInChatClient : IChatClient
     public const string Sheet = "## A stand-in character\n\nThis sheet came from the stand-in model, which writes the same text for every character. No model was called.";
 
     // Tokens each response reports, so a test can reach the spending cap. Small by default, so a whole
-    // run stays far below it.
+    // run stays far below it. Reported as both vendors report them, input and output apart and the total
+    // beside them, a quarter of it output (1,000 is 750 in and 250 out), so the monthly caps price the shape
+    // a real model's answer has (ADR-021, decision 4).
     public long TokensPerCall { get; set; } = 1_000;
 
     // The name that follows the dice in the namer's first message, as the namer's skill asks: the first
@@ -41,7 +43,11 @@ public sealed class StandInChatClient : IChatClient
             : options?.Tools?.Any(tool => tool.Name == "record_answer") == true ? Interviewer(history)
             : new ChatMessage(ChatRole.Assistant, Sheet);
 
-        return Task.FromResult(new ChatResponse(reply) { Usage = new UsageDetails { TotalTokenCount = TokensPerCall } });
+        var output = TokensPerCall / 4;
+        return Task.FromResult(new ChatResponse(reply)
+        {
+            Usage = new UsageDetails { InputTokenCount = TokensPerCall - output, OutputTokenCount = output, TotalTokenCount = TokensPerCall },
+        });
     }
 
     // Same test as the tests' NamerStandIn.IsNamer: the namer's skill is the system message.

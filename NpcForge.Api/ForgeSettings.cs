@@ -1,9 +1,11 @@
+using System.Globalization;     // NumberStyles, CultureInfo
+
 namespace NpcForge.Api;
 
-// The API's settings: the forge's model and dice, how people sign in, who is invited, and the one that says
-// where the API runs. The host reads every environment variable as a setting, unprefixed, so a bare name such
-// as Model would take a variable some other tool set. The app's own carry its prefix, as NPCFORGE_CHARACTERS
-// and NPCFORGE_OFFLINE do.
+// The API's settings: the forge's model and its prices, the dice, how people sign in, who is invited, and the
+// one that says where the API runs. The host reads every environment variable as a setting, unprefixed, so a
+// bare name such as Model would take a variable some other tool set. The app's own carry its prefix, as
+// NPCFORGE_CHARACTERS and NPCFORGE_OFFLINE do.
 public static class ForgeSettings
 {
     // Default to the console's, ModelClients.DefaultProvider and DefaultModel (ADR-019, decision 6).
@@ -22,4 +24,26 @@ public static class ForgeSettings
     // Azure Container Apps sets this on each app it runs, so the name is Azure's and has no prefix. The first
     // deploy confirms it (ADR-021, decision 3).
     public const string ContainerApp = "CONTAINER_APP_NAME";
+
+    // What the model's tokens cost, in dollars per million as the vendor's page lists them, so the monthly caps
+    // can count in dollars. The unit is in the name, because a price per token would make a cap a million times
+    // too loose. They have no default: a paid model's prices are the owner's to read off the page, and a new
+    // model needs its prices changed with it (ADR-021, decision 4). Both or neither (ModelChoice.From).
+    public const string InputPrice = "NPCFORGE_INPUT_PRICE_PER_MILLION";
+    public const string OutputPrice = "NPCFORGE_OUTPUT_PRICE_PER_MILLION";
+
+    // A setting that is an amount of dollars: null when unset, so the caller's default applies. Anything else
+    // must be a positive number with a decimal point, in the invariant culture. Not "0,10", which a culture that
+    // writes its point as a comma would read as ten, and not zero, which would make a price free or a cap
+    // unreachable. Read as the API starts, so a bad value stops it there and names the setting.
+    public static decimal? Dollars(IConfiguration settings, string name)
+    {
+        if (settings[name] is not { } text)
+            return null;
+
+        if (!decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var dollars) || dollars <= 0)
+            throw new InvalidOperationException(
+                $"{name} is \"{text}\". It is an amount of dollars, a number above zero with a decimal point, such as 0.10 or 2.");
+        return dollars;
+    }
 }
