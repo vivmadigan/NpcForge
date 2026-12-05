@@ -17,7 +17,9 @@ namespace NpcForge.Tests;
 // none of them starts a process or a port, calls a model or needs a database (ADR-019, decision 10; ADR-021,
 // decision 9). Keyed on a type inside the API, because the console has a Program too. A test that needs another
 // provider, a seed, or a store or a client of its own says so in `configure`, which runs after these defaults
-// and so wins. A test that names a database gets the API's own store, migration and keys on it.
+// and so wins. A test that names a database gets the API's own store, migration and keys on it. It sets no
+// prices, so the forge has no monthly cap and reads no spend: a cap would ask the database that a host with
+// none never answers. A test of the cap gives its model prices, and a database, in `configure` (MonthlyCapTests).
 internal sealed class ApiHost(Action<IWebHostBuilder>? configure = null, string? database = null) : WebApplicationFactory<Forge>
 {
     private readonly ConcurrentDictionary<string, InMemoryCharacterStore> _saves = new();

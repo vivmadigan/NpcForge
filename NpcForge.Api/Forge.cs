@@ -10,8 +10,10 @@ namespace NpcForge.Api;
 
 // The forge: every interview and every kept draft, in memory until the process stops (ADR-019,
 // decision 3). Nothing expires. The routes are thin and every rule of the interview, the roll and the
-// save is the core's, called as the console calls it.
-public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
+// save is the core's, called as the console calls it. The monthly caps wrap each interview's client when the
+// model has prices, and cap is null when it has none (ADR-021, decision 4). Internal, because a public
+// constructor cannot take the cap, whose own takes the internal SiteDb.
+internal sealed class Forge(ModelChoice model, MonthlyCap? cap, int? seed, ILogger<Forge> log)
 {
     // Made once and kept. PublicationOnly does not cache a factory that throws, so a key set after a
     // refusal is found on the next try without a restart.
@@ -68,7 +70,11 @@ public sealed class Forge(ModelChoice model, int? seed, ILogger<Forge> log)
         // them, are logged under it.
         var id = NewId();
         var report = new ApiReport(log, id);
-        var run = new CharacterRun(client, model.Provider, model.Model, seed, report);
+
+        // Inside the run's token cap, which CharacterRun puts outermost, so a call that cap refuses never reads the
+        // spend, and a call this cap refuses is never counted or sent. The person is the interview's for its life,
+        // so every call it makes, its rolls included, is charged to them.
+        var run = new CharacterRun(cap is null ? client : cap.Around(client, person), model.Provider, model.Model, seed, report);
         switch (await run.ReadAsync(scene, ct))
         {
             case Read.Drafted drafted:

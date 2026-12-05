@@ -32,6 +32,12 @@ public static class ForgeSettings
     public const string InputPrice = "NPCFORGE_INPUT_PRICE_PER_MILLION";
     public const string OutputPrice = "NPCFORGE_OUTPUT_PRICE_PER_MILLION";
 
+    // The most a person's model calls may cost in a UTC calendar month, and the most all of them may cost together,
+    // in dollars. Unset is MonthlyCap's defaults, $2 and $10 (ADR-021, decision 4). They count only when the prices
+    // are set, which only the stand-in may leave out.
+    public const string MonthlyCapPerPerson = "NPCFORGE_MONTHLY_CAP_PER_PERSON";
+    public const string MonthlyCapTotal = "NPCFORGE_MONTHLY_CAP_TOTAL";
+
     // A setting that is an amount of dollars: null when unset, so the caller's default applies. Anything else
     // must be a positive number with a decimal point, in the invariant culture. Not "0,10", which a culture that
     // writes its point as a comma would read as ten, and not zero, which would make a price free or a cap
