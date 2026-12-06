@@ -10,8 +10,8 @@
 #   npcforge-verify.sh load    [--save FILE] N
 #   npcforge-verify.sh run     [--split] [--save FILE|--temp-save] [--answer TEXT] NAME -- console flags
 #   npcforge-verify.sh test    [FILTER]
-#   npcforge-verify.sh api     start [--seed N] | stop
-#   npcforge-verify.sh apphost start [--seed N] | stop
+#   npcforge-verify.sh api     start [--seed N] [--sign-in external-id] | stop
+#   npcforge-verify.sh apphost start [--seed N] [--sign-in external-id] | stop
 #   npcforge-verify.sh fixture-flags
 #   npcforge-verify.sh cleanup
 set -u -o pipefail
@@ -377,19 +377,44 @@ tree_containers() {
 members_line() { awk -F'\t' 'NF { printf "%s%s %s", sep, $1, $3; sep = ", " } END { if (!sep) printf "none" }' <<< "$1"; }
 has_pid()      { awk -F'\t' -v p="$2" '$1 == p { f = 1 } END { exit !f }' <<< "$1"; }
 
+# Whether the API at this address is up and lets a person in, printing what it answered. The API answers only a
+# person who is signed in and invited. On the stand-in sign-in that is `local`, whose saves seedSaves.mjs puts in,
+# signed in and their saves answered; the jar keeps the cookie for the calls after it and for the recipes, and a
+# cookie of localhost is good on every port, so it does for the pages too. On External ID no agent signs in, so it
+# is the sign-in's 302 to the owner's tenant with its way back on this same address: the Host the caller used
+# reached the API, and a person would come back here. The first one waits for the tenant's metadata from Microsoft.
+lets_in() {
+  local url=$1 jar=$2 sign_in=$3 answer
+  if [ "$sign_in" = stand-in ]; then
+    curl -s --max-time 2 -o /dev/null -c "$jar" -d name=local "$url/api/sign-in" &&
+      answer=$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' -b "$jar" "$url/api/saves") || answer=000
+    printf '%s' "$answer"
+    [ "$answer" = 200 ]
+  else
+    answer=$(curl -s --max-time 10 -o /dev/null -w '%{http_code} %{redirect_url}' "$url/api/sign-in") || answer=000
+    printf '%s' "$answer"
+    case $answer in
+      "302 https://npcforge.ciamlogin.com/"*"redirect_uri=$(sed 's/:/%3A/g; s#/#%2F#g' <<< "$url")%2Fapi%2Fsignin-oidc"*) ;;
+      *) return 1 ;;
+    esac
+  fi
+}
+
 server_start() {
   local kind=$1; shift
-  local seed= provider=stand-in
+  local seed= provider=stand-in sign_in=stand-in
   while [ $# -gt 0 ]; do
     case $1 in
       --seed) seed=${2:?--seed needs a number}; shift 2 ;;
       # The stand-in is the one free model. The flag is here so that a paid one is refused by name.
       --provider) provider=${2:?--provider needs a name}; shift 2 ;;
-      *) die "usage: $kind start [--seed N]" ;;
+      --sign-in) sign_in=${2:?--sign-in needs stand-in or external-id}; shift 2 ;;
+      *) die "usage: $kind start [--seed N] [--sign-in external-id]" ;;
     esac
   done
   [ "$provider" = stand-in ] || die "refused: --provider $provider could reach a paid model. The $kind runs on the stand-in only"
   case $seed in *[!0-9]*) die "--seed needs a whole number" ;; esac
+  case $sign_in in stand-in|external-id) ;; *) die "--sign-in is stand-in or external-id" ;; esac
   server_platform
 
   local dir ports port key p held hpid postgres postgres_port
@@ -433,8 +458,12 @@ server_start() {
   # The sign-in and the two people on the invite list are named here for both servers, so a value in the
   # caller's shell changes neither.
   local envs=(MSYS_NO_PATHCONV=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 NPCFORGE_PROVIDER=stand-in NPCFORGE_OFFLINE=1
-    NPCFORGE_SIGN_IN=stand-in NPCFORGE_INVITED=local@example.com,friend@example.com)
+    NPCFORGE_SIGN_IN="$sign_in" NPCFORGE_INVITED=local@example.com,friend@example.com)
   [ -z "$seed" ] || envs+=(NPCFORGE_SEED="$seed")
+  # External ID's client secret is the owner's, in the API's user secrets. The environment comes after them, so
+  # the API uses this word, and it is never sent: only a sign-in redeems a code with it, and no agent signs in
+  # (AGENTS.md).
+  [ "$sign_in" = stand-in ] || envs+=(ExternalId__ClientSecret=not-used)
   local cmd
   if [ "$kind" = api ]; then
     envs+=(ASPNETCORE_URLS="http://localhost:$port"
@@ -466,27 +495,23 @@ server_start() {
 
   # A refused connection takes about two seconds on Windows, so 20 tries are up to a minute. curl
   # with --max-time, not Invoke-RestMethod, which waited 368 s for a server curl reached in 14.
-  #
-  # The API answers only a person who is signed in and invited, so each try signs in as `local`, whose saves
-  # seedSaves.mjs puts in. The jar keeps the cookie for the calls after it and for the recipes. A cookie of
-  # localhost is good on every port, so it does for the pages too.
-  local url="http://localhost:$port" jar="$dir/$kind.jar" code=000 tries=0
+  local url="http://localhost:$port" jar="$dir/$kind.jar" seen=000 tries=0 ready=
   while [ $tries -lt 20 ]; do
     tries=$((tries + 1))
     kill -0 "$job" 2>/dev/null || break
-    curl -s --max-time 2 -o /dev/null -c "$jar" -d name=local "$url/api/sign-in" &&
-      code=$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' -b "$jar" "$url/api/saves") || code=000
-    [ "$code" = 200 ] && break
+    seen=$(lets_in "$url" "$jar" "$sign_in") && { ready=1; break; }
     sleep 1
   done
-  if [ "$code" != 200 ]; then
-    printf 'FAIL: %s answered local %s from %s/api/saves after %s tries. End of %s:\n' "$kind" "$code" "$url" "$tries" "$log"
+  if [ -z "$ready" ]; then
+    printf 'FAIL: %s answered %s at %s after %s tries. End of %s:\n' "$kind" "$seen" "$url" "$tries" "$log"
     tail -n 20 "$log"
     server_stop "$kind" || true
     exit 1
   fi
   printf '%s\n' "$url" > "$dir/$kind.url"
   printf '[verify] %s ready after %s tries: %s\n' "$kind" "$tries" "$url"
+  [ "$sign_in" = stand-in ] ||
+    printf '[verify] %s signs in through External ID: no agent signs in, so %s holds no cookie, and every call but the sign-in is a 401\n' "$kind" "$jar"
 
   # The saves the browser tests start from (globalSetup.ts), so the pages show the states their screenshots
   # show. Rows let a listing be told from an empty database's.
@@ -500,7 +525,7 @@ server_start() {
   fi
 
   # The pages start once the API is healthy, on a port Aspire picks and Vite binds on [::1] alone.
-  # Find it as the port the tree's node process listens on, and ask it for /api/saves: Vite
+  # Find it as the port the tree's node process listens on, and ask it to let a person in: Vite
   # forwards that to the API, so the answer proves the pages reach the API too.
   if [ "$kind" = apphost ]; then
     local nodes pages_url= n=0
@@ -508,12 +533,12 @@ server_start() {
       n=$((n + 1))
       nodes=$(remember "$dir/$kind.tree" "" | awk -F'\t' '$3 == "node.exe" { printf "%s ", $1 }')
       for p in $(tcp_listeners | awk -v pids=" $nodes" 'index(pids, " " $2 " ") { print $1 }'); do
-        [ "$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' -b "$jar" "http://localhost:$p/api/saves")" = 200 ] && { pages_url="http://localhost:$p"; break; }
+        lets_in "http://localhost:$p" "$jar" "$sign_in" > /dev/null && { pages_url="http://localhost:$p"; break; }
       done
       [ -n "$pages_url" ] || sleep 1
     done
     if [ -z "$pages_url" ]; then
-      printf 'FAIL: no node process of the tree answered /api/saves after %s tries. A first start in a fresh checkout installs the page packages first: run npm --prefix NpcForge.Web install once, then start again. End of %s:\n' "$n" "$log"
+      printf 'FAIL: no node process of the tree let a person in after %s tries. A first start in a fresh checkout installs the page packages first: run npm --prefix NpcForge.Web install once, then start again. End of %s:\n' "$n" "$log"
       tail -n 20 "$log"
       server_stop "$kind" || true
       exit 1
@@ -605,7 +630,7 @@ cmd_server() {
   case $action in
     start) server_start "$kind" "$@" ;;
     stop)  [ $# -eq 0 ] || die "usage: $kind stop"; server_platform; server_stop "$kind" ;;
-    *)     die "usage: $kind start [--seed N] | $kind stop" ;;
+    *)     die "usage: $kind start [--seed N] [--sign-in external-id] | $kind stop" ;;
   esac
 }
 

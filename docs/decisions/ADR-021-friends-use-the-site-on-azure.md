@@ -46,7 +46,31 @@
   goes uncounted. The stand-in reports a quarter of its tokens as output. The `spend` table is keyed by
   month and then person, and a charge is one upsert that a closed tab does not cancel. The month is UTC,
   from `TimeProvider`. The site's words are "The site's $10.00 for November is used up." `Forge` became
-  internal.
+  internal. Amended 2026-12-05, when External ID was built, the part of row 6 held back. The owner made the
+  tenant by hand that day: `NpcForge`, signing in at `npcforge.ciamlogin.com`, with tenant id
+  `98a45ac9-5888-4972-8e73-b50b0dd6fc27`, and an app registration, `NpcForge site`, with client id
+  `b643be55-25e3-4b79-a7e4-1dc0c29f4f50`. Neither id is a secret, so both are constants in `ExternalIdSignIn`. The
+  registration has one Web redirect URI, `http://localhost:5173/api/signin-oidc`, and Microsoft ignores the port
+  of a localhost URI, so the AppHost's pages match it too. Its user flow is email with password, and the ID token
+  carries the optional claim `email`. The client secret is the setting `ExternalId:ClientSecret`, in the API's user
+  secrets on the owner's machine, and it expires 180 days after 2026-12-05. The owner's Azure free account was
+  already used, so the subscription is pay-as-you-go, decision 6's free year does not exist, and the site costs
+  about $20 to $25 a month from the first deploy, where Consequences says $5. `NPCFORGE_SIGN_IN` is `stand-in` or
+  `external-id`. The sign-in is the code flow with PKCE, and the code comes back in the query, so its correlation
+  cookies can be SameSite=Lax and work on `http://localhost` in any browser. The dev server hands the API the
+  page's own Host, so the return address names the page's port and not the API's. Every sign-in asks for the
+  password, and signing out ends the site's cookie only, so "sign in with another address" works and a shared
+  device asks the next person for theirs. Microsoft's own sign-out needs a post-logout URI the registration does
+  not have. A person is the token's `oid` and `email`. A token without either signs nobody in, with no fallback to
+  `sub`, and no token is kept. A sign-in that fails goes back to the forge page, and the API logs why. The second
+  lock checks each stand-in by itself, because External ID runs beside the stand-in model on the owner's machine
+  and beside a paid one when deployed. The `people` table waits for its reader, row 11, and not for External ID,
+  where the 2026-11-30 amendment put it: nothing reads it before then, and a copy that runs as the signed-in
+  owner's own request has the owner's id without it. The AppHost's launch profile `external-id` runs the
+  tenant's sign-in on the stand-in model. The AppHost invites `local` and `friend` only on the stand-in sign-in,
+  and with External ID the API reads the list from its user secrets, because this repository is public. Row 9
+  inherits the deployed redirect URI, which the owner registers, and the forwarded scheme, so the return address
+  is https and the correlation cookies become Secure.
 - **Date:** 2026-11-27
 - **Supersedes:** no record whole. It amends ADR-014 (decisions 3, 4 and 7, and three
   consequences), ADR-016 (decision 4), ADR-017 (decisions 2 and 3) and ADR-019 (decisions 2 to 10,

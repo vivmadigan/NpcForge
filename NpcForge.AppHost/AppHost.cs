@@ -28,13 +28,22 @@ var api = builder.AddProject<Projects.NpcForge_Api>("api")
     .WithReference(database)
     .WaitFor(database);
 
-// A plain run starts on both stand-ins, because the API has no other sign-in yet and refuses the stand-in one
-// with a paid model (ADR-021, decision 3). A run that sets one of these itself keeps its own value. Run mode
-// only, so a publish never carries a stand-in with it.
+// A plain run starts on both stand-ins (ADR-021, decision 3). The `external-id` launch profile
+// (Properties/launchSettings.json) signs people in through the owner's tenant, still on the stand-in model, so
+// it costs nothing. A run that sets one of these itself keeps its own value. Run mode only, so a publish never
+// carries a stand-in with it.
 if (builder.ExecutionContext.IsRunMode)
-    api.WithEnvironment("NPCFORGE_SIGN_IN", builder.Configuration["NPCFORGE_SIGN_IN"] ?? "stand-in")
-        .WithEnvironment("NPCFORGE_PROVIDER", builder.Configuration["NPCFORGE_PROVIDER"] ?? "stand-in")
-        .WithEnvironment("NPCFORGE_INVITED", builder.Configuration["NPCFORGE_INVITED"] ?? "local@example.com,friend@example.com");
+{
+    var signIn = builder.Configuration["NPCFORGE_SIGN_IN"] ?? "stand-in";
+    api.WithEnvironment("NPCFORGE_SIGN_IN", signIn)
+        .WithEnvironment("NPCFORGE_PROVIDER", builder.Configuration["NPCFORGE_PROVIDER"] ?? "stand-in");
+
+    // The stand-in's two people. External ID's list holds real addresses, which this public repository never
+    // does, so that run leaves the list to the API, which reads NPCFORGE_INVITED from its user secrets beside
+    // the client secret.
+    if (signIn == "stand-in")
+        api.WithEnvironment("NPCFORGE_INVITED", builder.Configuration["NPCFORGE_INVITED"] ?? "local@example.com,friend@example.com");
+}
 
 // Aspire adds its own --port to the dev script, and Vite honours the last one, so the scripts keep
 // their fixed 5173 for `npm start` and need no change (ADR-019, "Context"). WithReference gives Vite
