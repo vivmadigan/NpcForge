@@ -2,7 +2,8 @@
 
 - **Status:** accepted. Amended 2026-11-02: the difficulty die is no longer cast last; ADR-011's
   seven look casts follow it. It stays the thirteenth, and no older die moves. Amended 2026-11-15:
-  decision 4's confirmation line is amended for the website by ADR-018.
+  decision 4's confirmation line is amended for the website by ADR-018. Amended 2026-12-22: ADR-022
+  turns a rolled `Easy` into `SomeWork` when the scene says `Wont` (Decision 3).
 - **Date:** 2026-10-30
 - **Supersedes:** two lines of earlier records, each named where it changes. ADR-007's rule that a
   required field the scene never mentions takes its flag's default ends for interviews; flag runs

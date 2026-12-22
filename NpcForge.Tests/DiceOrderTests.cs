@@ -91,6 +91,40 @@ public class DiceOrderTests
         }
     }
 
+    // ADR-022: a scene that says they refuse never meets a rolled Easy. Seeds 1 to 12 with Wont handed in and
+    // no difficulty, each beside what its die rolls with nothing handed in:
+    // - a seed that rolls Easy comes out SomeWork, and the rest keep the difficulty their die rolled;
+    // - every field but the obstacle matches the golden at that difficulty, so the want fits the settled
+    //   difficulty and no other die moves.
+    [Fact]
+    public void A_refusal_from_the_scene_never_meets_a_rolled_Easy()
+    {
+        var golden = WholeGolden();
+        var rolledAlone = RollEach(Enumerable.Range(1, 12), seed => RollWithSeed(seed, difficulty: null))
+            .ToDictionary(r => r.key, r => r.brief["difficulty"]!.GetValue<string>());
+        Assert.Contains("Easy", rolledAlone.Values); // else no seed clashes and the test proves nothing
+
+        foreach (var (seed, brief) in RollEach(Enumerable.Range(1, 12), seed => RollWithSeed(seed, difficulty: null, obstacle: "Wont")))
+        {
+            var expected = rolledAlone[seed] == "Easy" ? "SomeWork" : rolledAlone[seed];
+            Assert.Equal((seed, expected), (seed, brief["difficulty"]!.GetValue<string>()));
+            Assert.Equal("Wont", brief["obstacle"]!.GetValue<string>());
+            foreach (var (field, value) in golden[$"{seed}/{expected}"]!.AsObject())
+                if (field != "obstacle")
+                    Assert.True(JsonNode.DeepEquals(value, brief[field]), $"{field} moved in seed {seed}");
+        }
+    }
+
+    // ADR-022: a scene that says both is taken at its word. The rule is for the die, not for the GM.
+    [Fact]
+    public void A_scene_that_says_both_Easy_and_Wont_keeps_both()
+    {
+        var brief = JsonNode.Parse(RollWithSeed(5, "Easy", "Wont"))!;
+
+        Assert.Equal("Easy", brief["difficulty"]!.GetValue<string>());
+        Assert.Equal("Wont", brief["obstacle"]!.GetValue<string>());
+    }
+
     // The two goldens as one: every key's whole brief, the older fields and the look fields together.
     private static JsonObject WholeGolden()
     {
@@ -122,8 +156,8 @@ public class DiceOrderTests
     private static (T key, JsonObject brief)[] RollEach<T>(IEnumerable<T> keys, Func<T, string> roll) =>
         [.. keys.Select(key => (key, JsonNode.Parse(roll(key))!.AsObject()))];
 
-    // A null difficulty is left out of the arguments, as the interview leaves out a rolled field.
-    private static string RollWithSeed(int seed, string? difficulty)
+    // A null difficulty or obstacle is left out of the arguments, as the interview leaves out a rolled field.
+    private static string RollWithSeed(int seed, string? difficulty, string? obstacle = null)
     {
         var args = new Dictionary<string, object?>
         {
@@ -133,6 +167,8 @@ public class DiceOrderTests
         };
         if (difficulty is not null)
             args["difficulty"] = difficulty;
+        if (obstacle is not null)
+            args["obstacle"] = obstacle;
         return BriefJson.Of(new Dice(seed).Roll(args));
     }
 }
