@@ -326,7 +326,8 @@ trusts the type. Its fields, and who settles each, are `Dice.Roll`'s parameters:
 `occupation`, and `playersWant` or null for "not given", ADR-010), rolled inside what the difficulty
 allows, and given, inferred or rolled (tone, race and the name dice, ADR-009; gender, age and look,
 ADR-011). The difficulty filter is code: each want is tagged with the difficulties it fits, and `Easy`
-never rolls `Wont`. The brief is settled once, never changes, and is half of the save format (ADR-003).
+never rolls `Wont`. It holds the other way round too: when the scene says `Wont`, a rolled `Easy` becomes
+`SomeWork` (ADR-022). The brief is settled once, never changes, and is half of the save format (ADR-003).
 
 **Every die is cast, every time, in one fixed order**, and a handed-in value replaces its die's result
 instead of skipping the die, so one seed rolls the same other traits whatever is handed in (ADR-009).

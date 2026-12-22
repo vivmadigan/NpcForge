@@ -214,6 +214,11 @@ public sealed class Dice(int? seed)
         var rolledGender = Pick(Enum.GetValues<Gender>());
         var rolledAge = Pick(Enum.GetValues<Age>());
         var lookCasts = new LookCasts(_random.NextDouble(), _random.NextDouble(), _random.NextDouble(), _random.NextDouble(), _random.NextDouble());
+        // A refusal the scene states never meets a rolled Easy, for the reason a rolled Easy drops Wont below:
+        // the brief would say they will not, and that almost any attempt works (ADR-022). A handed-in Easy
+        // stays, because then the GM said both.
+        if (obstacle == ObstacleKind.Wont && rolledDifficulty == Difficulty.Easy)
+            rolledDifficulty = Difficulty.SomeWork;
         var settledDifficulty = difficulty ?? rolledDifficulty;
         var settledAge = age ?? rolledAge;
 
