@@ -28,8 +28,11 @@
 
   <ItemGroup>
     <!-- The External ID sign-in (ADR-021, decision 3). The version matches the other Microsoft.AspNetCore
-         reference, and it keeps the build's NuGet audit clean, transitive Microsoft.IdentityModel packages included. -->
+         reference. -->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.15" />
+    <!-- Named only for its version: the sign-in's Microsoft.IdentityModel packages ask for 10.0.2, which has a
+         high audit advisory (GHSA-jhxf-6qff-p2jg). Remove it once they ask for 10.0.16 or later. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
