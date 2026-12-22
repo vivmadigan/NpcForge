@@ -23,6 +23,9 @@
          the first package, and the database (ADR-021, decision 2) in the second. -->
     <PackageReference Include="Aspire.Hosting.JavaScript" Version="13.6.5" />
     <PackageReference Include="Aspire.Hosting.Azure.PostgreSQL" Version="13.6.5" />
+    <!-- Named only for its version: Aspire 13.6.5 asks for 18.1.0, which has a high audit advisory
+         (GHSA-r5w3-c3gf-w53h). Remove it once Aspire asks for 18.1.2 or later. -->
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup>
