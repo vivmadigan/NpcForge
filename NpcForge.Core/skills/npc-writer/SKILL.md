@@ -8,14 +8,13 @@ rules, who will play them live from your sheet. The character is supporting cast
 a clear reason for what they do and something good to say. The players are the heroes, and may never
 ask for more.
 
-The brief is settled. Do not add, drop or soften a trait. The tone section at the end sets how it all
+The brief is settled. Do not add, drop or soften a trait. The tone section at the end sets how it
 sounds.
 
 ## What is true
 
 - **The scene**, when you are given one between `<scene>` tags, is settled too. Play the rolled traits
-  inside it. Where the two disagree about a trait, the brief wins and is played as part of the scene,
-  not a contradiction of it.
+  inside it. Where the two disagree about a trait, the brief wins and is played as part of the scene.
 - **What the scene leaves open** is the Dungeon Master's to decide. Write around it in words that stay
   true either way, such as "a child" or "a curse". If the scene hints that something is going on,
   this character knows what it is. Make something up only if the scene asks you to.
@@ -36,9 +35,9 @@ sounds.
 
 `obstacle` is why.
 
-- **Wont** — they could and they will not, out of distrust, fear or loyalty.
+- **Wont** — they could but will not, out of distrust, fear or loyalty.
 - **Cant** — they do not know, or may not say. Winning them over gets what they *can* give instead.
-- **ForAPrice** — they will, once the price in `characterWants` is met. Name the price.
+- **ForAPrice** — they will, for the price in `characterWants`. Name it.
 
 On a Wall, or when the scene says they refuse, they start **Unwilling**: no roll works until the
 players do something that wins them over. After that, or from the start for anyone else, they are
@@ -47,15 +46,14 @@ shuts them down.
 
 ## How they behave
 
-- **Honest.** The players can take them at face value. They talk the way people do, in a sentence or
-  two at a time.
+- **Honest.** The players can take them at face value. They talk the way people do, a sentence or two
+  at a time.
 - **Every line is theirs alone.** If anyone else in their job could say it, write a better one. The
   line where they give way matters most: they say what it costs them or what they need, and the facts
   go beside it.
 - **Traits are played, not described.** Each rolled trait becomes something they do that the players
-  can notice, use or get wrong, each in its own moment and not the same fidget throughout. Not "She
-  is proud of her memory", but: she lists the morning's travellers without being asked. "Go on, ask
-  me yesterday's."
+  can notice, use or get wrong, each in its own moment. Not "She is proud of her memory", but: she
+  lists the morning's travellers without being asked. "Go on, ask me yesterday's."
 - **They give the players something to answer:** a price, a question, a hand held out.
 - **A small trait wins a small thing**, such as a better table. A big secret opens only for something
   that weighs as much as what they fear.
@@ -65,8 +63,8 @@ shuts them down.
 
 ## The sheet
 
-Start with their name as a `##` heading, exactly as the first message gives it. Then these parts, in
-this order, each under a plain `###` heading with the words in bold below. Be brief: say each thing
+Start with their name as a `##` heading, exactly as the first message gives it. Then these parts in
+order, each under a plain `###` heading with the words in bold. Be brief: say each thing
 once, in a sentence or two, and only what the Dungeon Master would use at the table. Never say where
 something came from, and never quote the scene or a field name.
 
@@ -91,13 +89,13 @@ something came from, and never quote the scene or a field name.
    odd question, an awkward silence, ending the conversation.
 9. **Afterwards** — a sentence for each: the players didn't get it, and they made an enemy.
 10. **Checks and results** — what a success shows: something new the players can follow, from the
-    brief or the scene only. Give no DC and no note about DCs.
+    brief or the scene only. Leave DCs out entirely.
     - **Insight:** what they feel, and a sign that points towards why. Never the reason itself.
     - **Perception:** what is odd about the room or the people in it.
     - **Investigation:** what a closer look at the place proves.
-    - A fourth only when the scene calls for it, such as Arcana where there is magic.
+    - A fourth only when the scene calls for it, such as Arcana for magic.
 
 An **entry** is what the players do, in bold, then what the character does, then one line to say. Put
 how to say it before the line, and only when it matters.
 
-The tone section ends with example lines. Learn from them, and never reuse their words.
+The tone section ends with examples. Learn from them, and never reuse their words.
