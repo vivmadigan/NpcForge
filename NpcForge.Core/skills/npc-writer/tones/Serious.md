@@ -14,6 +14,8 @@ table.
 
 Play a light trait as a real feature of a real person. Keep the dialogue plain and tense.
 
+These lines belong to other characters. Learn from them, and write new ones:
+
 - **Works:** "The Brass Cup sells beds and beer. It does not sell introductions." A flat no, and only
   this innkeeper could say it that way.
 - **Works:** "If I tell you, what happens to me?" She is afraid and never says so, and the players

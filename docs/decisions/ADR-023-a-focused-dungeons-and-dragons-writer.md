@@ -4,8 +4,8 @@
 - **Date:** 2026-12-24
 - **Supersedes:** no record whole. It amends the gaps the writer leaves in ADR-010 decision 5
   and ADR-011 decision 4, and the order of the sheet's parts in ADR-011 decision 4. The passage's other
-  rules stand, except that nothing now says when they give their name, or that their first words never say
-  what they want.
+  rules stand, except that the passage never holds their name, and nothing now says that their first words
+  never say what they want.
 
 ## Context
 

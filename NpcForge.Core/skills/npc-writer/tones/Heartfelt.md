@@ -14,6 +14,8 @@ Written to be cared about. A reader should know it is heartfelt from the passage
 
 Keep the dialogue warm and plain. They are honest, not dramatic, and never the butt of the joke.
 
+These lines belong to other characters. Learn from them, and write new ones:
+
 - **Works:** "I don't talk about that. Please." It is plain, and the last word does the work.
 - **Works:** "Please don't turn something I've tried to protect into a thing you can simply take."
   They say honestly what they are asking for.

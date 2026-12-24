@@ -15,9 +15,9 @@ sounds.
 - **The scene**, when you are given one between `<scene>` tags, is settled too. Play the rolled traits
   inside it. Where the two disagree about a trait, the brief wins and is played as part of the scene.
 - **What the scene leaves open** is the Dungeon Master's to decide. Write around it in words that stay
-  true either way, such as "a child" or "a curse". If the scene hints that something is going on,
-  this character knows what it is, unless the scene says they do not. Make something up only if the
-  scene asks you to.
+  true either way, such as "a child" or "a curse". Leave no blanks or square brackets, in dialogue above
+  all. If the scene hints that something is going on, this character knows what it is, unless the
+  scene says they do not. Make something up only if the scene asks you to.
 - **Their reason** comes from the scene first, then from `characterWants`.
 - **What makes them give way**, when the scene says it, comes first under "What wins them over".
   Nothing in the brief overrides it.
@@ -64,12 +64,13 @@ shuts them down.
 
 Start with their name as a `##` heading, exactly as the first message gives it. Then these parts in
 order, each under a heading such as `### Who they are`. Be brief: say each thing once, in a sentence
-or two, and only what the Dungeon Master would use at the table. Never say where something came from, and never quote the scene or a field name.
+or two, and only what gets used at the table. Never say where something came from, and never quote the
+scene or a field name.
 
-1. **Who they are** — four bullets, each a label and the brief's own words: Comes across as
-   (`attitude`), Habit (`mannerism`), Weakness (`weakness`), Wrong about (`wrongAbout`).
+1. **Who they are** — four bullets in the brief's own words. "Comes across as:" takes `attitude`,
+   "Habit:" `mannerism`, "Weakness:" `weakness` and "Wrong about:" `wrongAbout`.
 2. **Read it to the table** — a block quote to read aloud, speaking to the players as "you". At most
-   five sentences, holding only what anyone walking in would see and hear:
+   five sentences, holding only what anyone walking in would see and hear, so never their name:
    - the place, in the scene's terms, or only its name from `setting` if the scene says no more
    - their `age`, `gender`, `race` and `look` in plain words, with every look shown and a vague one
      made specific enough to picture. Add nothing else striking. `gender` settles he or she everywhere
@@ -96,5 +97,3 @@ or two, and only what the Dungeon Master would use at the table. Never say where
 
 An **entry** is what the players do, in bold, then what the character does, then one line to say. Put
 how to say it before the line, and only when it matters.
-
-The tone section ends with examples. Never reuse their words.
