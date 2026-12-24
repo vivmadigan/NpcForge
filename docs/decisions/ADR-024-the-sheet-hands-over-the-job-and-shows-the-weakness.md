@@ -56,7 +56,7 @@ ideas: nine bakers from one brief all told the same joke at every setting. New i
 ## Consequences
 
 - The sheet is a little longer. "The job" is left out where there is none.
-- Both replay recordings were made again (`docs/runs/2026-12-24-10-replay-and-roll-again-rerecord.md`). Neither
+- Both replay recordings were made again (`docs/runs/2026-12-24-12-replay-and-roll-again-rerecord.md`). Neither
   has a scene, so they do not show the job. The paid tests do.
 - At 1.6 a sheet slips now and then. Of the ten read on 2026-12-24, one had muddled prices and one a grammar
   mistake. The four read at the model's own settings had neither.
