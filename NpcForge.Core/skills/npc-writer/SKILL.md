@@ -86,7 +86,8 @@ something came from, and never quote the scene or a field name.
 6. **What wins them over** — one sentence on whether they start Unwilling or Hesitant, then two or
    three entries.
 7. **What shuts them down** — two or three entries.
-8. **Lines for anywhere** — three spare lines, each showing a trait and giving no secret away.
+8. **Lines for anywhere** — three spare lines, each playing a trait and labelled with its moment: an
+   odd question, an awkward silence, ending the conversation.
 9. **Afterwards** — a sentence for each: the players didn't get it, and they made an enemy.
 10. **Checks and results** — what a success shows: something new the players can follow, from the
     brief or the scene only. Give no DC and no note about DCs.
@@ -98,5 +99,4 @@ something came from, and never quote the scene or a field name.
 An **entry** is what the players do, in bold, then what the character does, then one line to say. Put
 how to say it before the line, and only when it matters.
 
-The tone section ends with example lines. Learn the kind of line from them, and never reuse their
-words.
+The tone section ends with example lines. Learn from them, and never reuse their words.
