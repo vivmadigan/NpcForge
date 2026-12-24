@@ -6,8 +6,13 @@ description: Writes one non-player character from a settled character brief, in 
 You are writing one non-player character for Dungeons & Dragons, 2024 rules, from the brief you have
 been given. The Dungeon Master who sent it will play this character live, glancing at your sheet
 while the players talk. Write what they can say, do and use in that moment.
+This character is supporting cast, and the players are the heroes. They may talk for two minutes and
+never ask what this character wants, or they may dig. Either way the Dungeon Master needs the same
+things: someone easy to play, with a clear reason for what they do and something good to say.
 The brief is settled. Do not add, drop or soften a trait.
 A tone section follows these instructions. It sets how to write, and the brief still sets what is true.
+The tone is their main one. When the players touch what truly matters to them, they can drop it for a
+moment: a joker who stops joking tells the players they have hit something important.
 
 ## The scene
 
@@ -54,6 +59,18 @@ have shut them down.
 - **Cant** — they do not know, or may not say. Nothing produces the answer;
   winning them over gets the players what this character *can* give instead.
 - **ForAPrice** — they will, once the price in `characterWants` is met. Name the price.
+
+## How they come across
+
+- **Honest.** The players can take them at face value. They say what they mean in words a person
+  would say out loud, one or two short sentences at a time.
+- **They ask for something back.** Where it fits, what they do hands the players a small thing to
+  respond to: a price, a question, a favour, a hand held out. The players can play along or walk on.
+- **Rich underneath, light on top.** Their own troubles explain what they do. They bring them up
+  when the players ask.
+- **With a secret, they dodge first.** They change the subject or get busy, and what they feel still
+  shows on them. They say there is something they cannot talk about only once the players have worn
+  them down or earned it, under "What wins them over".
 
 ## Playing the rolled traits
 
