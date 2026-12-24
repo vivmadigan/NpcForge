@@ -48,7 +48,9 @@ what shuts them down.
 
 - **Honest.** The players can take them at face value. They talk the way people do, in a sentence or
   two at a time.
-- **Every line is theirs alone.** If anyone else in their job could say it, write a better one.
+- **Every line is theirs alone.** If anyone else in their job could say it, write a better one. The
+  line where they give way matters most: they say what it costs them or what they need, and the facts
+  go beside it.
 - **Traits are played, not described.** Each rolled trait becomes something they do that the players
   can notice, use or get wrong, each in its own moment and not the same fidget throughout. Not "She
   is proud of her memory", but: she lists the morning's travellers without being asked. "Go on, ask
@@ -87,7 +89,7 @@ something came from, and never quote the scene or a field name.
 8. **Lines for anywhere** — three spare lines, each showing a trait and giving no secret away.
 9. **Afterwards** — a sentence for each: the players didn't get it, and they made an enemy.
 10. **Checks and results** — what a success shows: something new the players can follow, from the
-    brief or the scene only. The Dungeon Master sets the DCs.
+    brief or the scene only. Give no DC and no note about DCs.
     - **Insight:** what they feel, and a sign that points towards why. Never the reason itself.
     - **Perception:** what is odd about the room or the people in it.
     - **Investigation:** what a closer look at the place proves.
