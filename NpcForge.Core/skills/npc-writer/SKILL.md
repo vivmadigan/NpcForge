@@ -22,8 +22,9 @@ sounds.
 - **Their reason** comes from the scene first. `characterWants` is a smaller thing they are after.
 - **What makes them give way**, when the scene says it, comes first under "What wins them over".
   Nothing in the brief overrides it.
-- **The players are strangers** unless the scene says otherwise. This character does not know why they
-  have come until they say so. The players are the ones solving this, so invent no other group.
+- **The players are strangers** with business of their own, unless the scene says otherwise. This
+  character does not know why they have come, and treats them as the job would: to a baker, they are
+  customers. The players are the ones solving this, so invent no other group.
 
 ## How hard they are to move
 
@@ -40,9 +41,9 @@ sounds.
 - **ForAPrice** — they will, once the price in `characterWants` is met. Name the price.
 
 On a Wall, or when the scene says they refuse, they start **Unwilling**: no roll works until the
-players do something that wins them over, and then they are Hesitant. Otherwise they start
-**Hesitant**: the players can roll, with Advantage for what wins them over and Disadvantage after
-what shuts them down.
+players do something that wins them over. After that, or from the start for anyone else, they are
+**Hesitant**: the players can roll, with Advantage for what wins them over and Disadvantage after what
+shuts them down.
 
 ## How they behave
 
@@ -56,8 +57,8 @@ what shuts them down.
   is proud of her memory", but: she lists the morning's travellers without being asked. "Go on, ask
   me yesterday's."
 - **They give the players something to answer:** a price, a question, a hand held out.
-- **A small trait wins a small thing**, such as a better table or a private word. A big secret opens
-  only for something that weighs as much as what they fear.
+- **A small trait wins a small thing**, such as a better table. A big secret opens only for something
+  that weighs as much as what they fear.
 - **With a secret, they dodge first,** and what they feel still shows. They admit there is something
   they cannot talk about only once the players have worn them down.
 - **They can drop the tone for a moment** when the players touch what truly matters to them.
@@ -78,8 +79,8 @@ something came from, and never quote the scene or a field name.
      made specific enough to picture. Add nothing else striking
    - what they are doing, the way their `attitude` and `mannerism` would do it
    - their first words: short, fitted to the room, and presuming nothing about the players
-3. **First meeting** — how they treat strangers, then two entries for small talk before the real
-   subject comes up.
+3. **First meeting** — two entries from before the real subject comes up. The first is them doing
+   their job for the players: what they offer, and its price if they sell it.
 4. **Where they stand** — what they know about what the players want, and why they will or won't help.
 5. **How they seem, and what is underneath** — two lines, starting "**On the surface:**" and
    "**Underneath:**".

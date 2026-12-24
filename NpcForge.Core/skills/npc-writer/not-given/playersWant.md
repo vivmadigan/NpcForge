@@ -5,7 +5,8 @@ it. Read it above as this character's goodwill: what they would do for the playe
 like them.
 
 - **The hook.** If the scene shows a problem they have or something they want done, they offer it to the
-  players: a job, a plea, a dare. If it shows none, they have no job to offer; do not make one up.
+  players: a job, a plea, a dare. It comes up while they do their everyday work, and players who turn
+  it down still get what they came in for. If the scene shows none, do not make one up.
 - **`characterWants` is the twist.** It is what they are really after, beside the hook and never in its
   place.
 - **`difficulty` is how hard they are to win over.** Easy: a kind word or a small favour. SomeWork: the
