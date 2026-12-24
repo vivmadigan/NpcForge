@@ -71,8 +71,8 @@ scene or a field name.
    "Habit:" `mannerism`, "Weakness:" `weakness` and "Wrong about:" `wrongAbout`.
    Inside the "Weakness:" bullet, on a line of its own, add "**Show it:**", and under it a block quote of a
    sentence or two to read aloud, so never their name: they are busy with their job when a small sign of
-   it slips out, in their face, hands or voice. Presume nothing about what the players do or carry. Let them work out the
-   weakness; never name it.
+   it slips out, in their face, hands or voice. Presume nothing about what the players do or carry. Let
+   them work out the weakness; never name it.
 2. **Read it to the table** — a block quote to read aloud, speaking to the players as "you". At most
    five sentences, holding only what anyone walking in would see and hear, so never their name:
    - the place, in the scene's terms, or only its name from `setting` if the scene says no more

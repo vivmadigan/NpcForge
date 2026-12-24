@@ -37,8 +37,9 @@ For the weakness:
 2. **A reward comes from the scene.** Where the scene names none, the character asks what the players would
    want, because the model never guesses.
 3. **"Show it" follows "Weakness":** a sentence or two to read aloud, in which a sign of it slips out while
-   they work. It never names the weakness or the character, and presumes nothing about the players. Like the pitch in "The
-   job", it is a block quote, as "Read it to the table" is, so whatever is read aloud looks the same.
+   they work. It never names the weakness or the character, and presumes nothing about the players. Like
+   the pitch in "The job", it is a block quote, as "Read it to the table" is, so whatever is read aloud
+   looks the same.
 4. **The job is not a field.** That waits for something that must act on jobs, such as a list of open ones.
 5. **The writer runs at temperature 1.6 with thinking off,** on `gpt-6.1-terra` only. The interview and the
    namer keep the model's own settings, because they have to be right and not new. OpenAI's models refuse a
