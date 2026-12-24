@@ -1,6 +1,6 @@
 # ADR-024: The sheet hands over the job and shows the weakness
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-24
 - **Supersedes:** no record whole. It amends ADR-023 decision 5: the sheet has eleven parts, not ten, and
   the four traits gain a moment to read aloud.
