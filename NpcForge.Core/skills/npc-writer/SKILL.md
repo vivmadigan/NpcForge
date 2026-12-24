@@ -79,10 +79,10 @@ scene or a field name.
 3. **First meeting** — two entries from before the real subject comes up. First, their job: what they
    do for the players, and any price.
 4. **Where they stand** — what they know about what the players want, and why they will or won't help.
-5. **The job** — only when they want the players to do something. Their pitch in two to four short
-   sentences, in their own words: what it is, where, and why it is dangerous. Then, for the Dungeon
-   Master, what proves it is done and what the players get. Use only what the scene says. If it names no
-   reward, they offer one that fits what they have.
+5. **The job** — only when the scene has them ask the players to do something; otherwise leave this part
+   out. When they bring it up, then their pitch in two or three short sentences, with only what the scene
+   says. Then a line for the Dungeon Master: what counts as done, and what the players get. If the scene
+   names no reward, they ask what the players would want. Do not repeat the pitch in the other parts.
 6. **How they seem, and what is underneath** — two lines, starting "**On the surface:**" and
    "**Underneath:**".
 7. **What wins them over** — one sentence on whether they start Unwilling or Hesitant, then two
