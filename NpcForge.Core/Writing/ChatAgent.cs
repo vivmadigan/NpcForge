@@ -24,7 +24,7 @@ public static class ChatAgent
         }
 
         report.Step(RunStep.Writing);
-        var loop = new AgentLoop(client, tools, options, report);
+        var loop = new AgentLoop(client, tools, ModelOptions.ForWriting(options), report);
 
         var system = SystemMessage(input.SkillDir, input.BriefJson);
         report.Trace(system.Trace);

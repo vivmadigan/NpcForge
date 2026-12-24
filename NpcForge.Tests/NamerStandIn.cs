@@ -10,7 +10,7 @@ internal sealed class NamerStandIn : IChatClient
     // One namer turn: the give_name calls it makes, or none for a turn that only replies.
     public sealed record Turn(params (string[] Syllables, string Family)[] Names);
 
-    public sealed record Request(List<ChatMessage> Messages, IReadOnlyList<string> Tools)
+    public sealed record Request(List<ChatMessage> Messages, IReadOnlyList<string> Tools, ChatOptions? Options)
     {
         public string System => Messages.First(m => m.Role == ChatRole.System).Text;
         public string FirstUser => Messages.First(m => m.Role == ChatRole.User).Text;
@@ -50,7 +50,7 @@ internal sealed class NamerStandIn : IChatClient
     public Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
-        var request = new Request([.. messages], [.. (options?.Tools ?? []).Select(t => t.Name)]);
+        var request = new Request([.. messages], [.. (options?.Tools ?? []).Select(t => t.Name)], options);
 
         if (!IsNamer(messages))
         {

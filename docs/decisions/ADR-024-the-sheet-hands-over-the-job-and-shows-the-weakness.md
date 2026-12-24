@@ -39,15 +39,25 @@ For the weakness:
 3. **"Show it" follows "Weakness":** a sentence or two to read aloud, in which a sign of it slips out while
    they work. It never names the weakness and presumes nothing about the players.
 4. **The job is not a field.** That waits for something that must act on jobs, such as a list of open ones.
+5. **The writer runs at temperature 1.6 with thinking off,** on `gpt-6.1-terra` only. The interview and the
+   namer keep the model's own settings, because they have to be right and not new. OpenAI's models refuse a
+   temperature while they think. Another model may refuse a temperature at all, so it keeps its own settings.
 
 ## Why
 
 Both parts give the Dungeon Master words for a moment they would otherwise make up. Players who notice the
 weakness have also found a way to win the character over.
 
+The owner read the merchant at the model's own settings and at 1.6, and preferred 1.6. It does not bring new
+ideas: nine bakers from one brief all told the same joke at every setting. New ideas come from the dice.
+
 ## Consequences
 
 - The sheet is a little longer. "The job" is left out where there is none.
 - The replay and roll-again recordings hold the old instructions, so both are recorded again. Neither has a
   scene, so they do not show the job. The paid tests do.
+- At 1.6 a sheet slips now and then. Of the ten read on 2026-12-24, one had muddled prices and one a grammar
+  mistake. The four read at the model's own settings had neither.
+- A temperature lab on `gpt-6.1-terra` compares its numbers with thinking off.
+- The paid tests are in `docs/runs/raw/2026-12-24-06` to `-09`. They were read openly.
 - A saved character keeps the sheet it was saved with.
