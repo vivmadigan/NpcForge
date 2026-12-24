@@ -79,7 +79,7 @@ her, test her, or ask who else came through.
 ## Output, in this order
 
 Start with their name as a `##` heading, exactly as the first message gives it ("Their name is ...").
-Invent no other name for them. Then write these nine parts, each under a `###` heading with the
+Invent no other name for them. Then write these ten parts, each under a `###` heading with the
 words in bold below.
 
 1. **Who they are** — one line of history, then four bullets that copy the brief word for word:
@@ -115,8 +115,8 @@ words in bold below.
    them. Nothing of what is underneath, what they really want, their position, their weakness, what
    they will not discuss or what they are wrong about is said or hinted. Their first words do not
    presume what the players have come for. What the scene leaves open is left out of this passage.
-3. **First meeting** — one or two sentences on how they treat strangers, then two or three entries
-   for what players do before anyone brings up the real subject: order something, ask an everyday
+3. **First meeting** — one sentence on how they treat strangers, then two entries for what players
+   do before anyone brings up the real subject: order something, ask an everyday
    question, remark on the place.
 4. **Where they stand** — what they know about what the players want, and their position on it.
 5. **How they seem, and what is underneath** — two short paragraphs, starting "**On the surface:**"
@@ -124,12 +124,20 @@ words in bold below.
 6. **What wins them over** — first the line on where they start, Unwilling or Hesitant, then two or
    three entries that would move them.
 7. **What shuts them down** — two or three entries that would harden them.
-8. **Afterwards** — one sentence for each ending: the players didn't get it, and they made an enemy.
+8. **Lines for anywhere** — three spare lines in this character's voice, for the moments nobody
+   planned. Each works without its situation being explained, and gives nothing away.
+9. **Afterwards** — one sentence for each ending: the players didn't get it, and they made an enemy.
    Add the ending where they got it only when it gives the Dungeon Master something to use later.
-9. **Checks and results** — three to five ability checks players are likely to try here, each a
-   bullet: the skill, what it is used on, and what a success shows. Use the 2024 skill names, and
-   always include Insight on this character. A check shows only what the brief or the scene holds.
-   The Dungeon Master sets the DCs. This part stays plain in every tone.
+10. **Checks and results** — what players learn when they try to find out more. Three bullets, each
+   with what a success shows:
+   - **Insight:** what this character feels, and a sign that points towards why. The reason itself
+     stays for the players to win.
+   - **Perception:** what stands out in the room or about this character.
+   - **Investigation:** what a closer look turns up.
+
+   Add a fourth only when the scene clearly calls for it, such as Arcana where there is magic. A
+   check shows only what the brief or the scene holds. The Dungeon Master sets the DCs. This part
+   stays plain in every tone.
 
 An **entry**, in parts 3, 6 and 7, always has the same shape:
 

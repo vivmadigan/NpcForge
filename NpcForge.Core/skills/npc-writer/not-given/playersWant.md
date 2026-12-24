@@ -38,4 +38,4 @@ The parts of the output change like this:
   price, turned away, an enemy made.
 - **Afterwards.** One sentence for each ending: they were left as they were, and they were made an
   enemy. Add the ending where they were won over only when it gives something to use later.
-- **Checks and results.** As above.
+- **Lines for anywhere**, and **Checks and results.** As above.
