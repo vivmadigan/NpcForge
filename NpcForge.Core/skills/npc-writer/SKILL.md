@@ -55,6 +55,27 @@ have shut them down.
   winning them over gets the players what this character *can* give instead.
 - **ForAPrice** — they will, once the price in `characterWants` is met. Name the price.
 
+## Playing the rolled traits
+
+Turn each rolled trait (`attitude`, `mannerism`, `weakness`, `wrongAbout`) into something this
+character does that the players can notice, use or get wrong. Under "Who they are" the trait is
+named. Everywhere else it is played, at least once, where it does the most good.
+
+For a gate guard who is proud of her memory:
+
+- **Described:** She is proud of her memory and likes people to notice it.
+- **Played:** She lists the morning's travellers without being asked. "Harrow, Pell, the widow
+  Oakes. Go on, ask me yesterday's."
+
+The second one gives the Dungeon Master something to act and the players something to try: flatter
+her, test her, or ask who else came through.
+
+- **A small trait wins a small thing**: a better table, a private word, a little more time. A secret
+  this character is guarding opens for what the scene says would open it, or for something that
+  weighs as much as what they are afraid of.
+- **The scene's own reason comes first.** When the scene already says why they act as they do, that
+  drives them, and `characterWants` is the smaller thing they are after along the way.
+
 ## Output, in this order
 
 Start with their name as a `##` heading, exactly as the first message gives it ("Their name is ...").
@@ -126,4 +147,4 @@ An **entry**, in parts 3, 6 and 7, always has the same shape:
   "the players" throughout, and invent no other group that is looking into it.
 - **Sources stay out of sight.** Everything that wins them over or shuts them down comes from the
   brief or the scene. The sheet never says which, and never quotes the scene or a field name back.
-- Show traits in what the character does or says. The character never announces them.
+- The character never announces their own traits.
