@@ -64,8 +64,10 @@ does, and it can be read aloud.
 
 - OpenAI lists `gpt-6.1-terra` at $1 per million input tokens and $5 per million output tokens (read
   2026-12-24), ten times `gpt-6-luna`. A site on a paid model must be given those two prices (ADR-021,
-  decision 4). With the old ones it starts, and counts a tenth of what is spent. The caps of $2 a person and
-  $10 in all buy a tenth of the characters they did.
+  decision 4). With the old ones it starts, and counts a tenth of what is spent. Measured on the same three
+  characters, one costs about 1.1 cents against 0.2, because `gpt-6-luna` used three times the output tokens
+  (`docs/runs/2026-12-24-04-luna-and-terra.md`). So the caps of $2 a person and $10 in all buy about a fifth
+  of the characters they did.
 - The writer copies the four traits from the brief. The app could fill them in, which would make them
   always right. That is a change of its own.
 - Nothing on the sheet says which brief entry an entry came from, so a check that a sheet follows its

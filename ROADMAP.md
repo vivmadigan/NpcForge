@@ -115,7 +115,8 @@ easily play, honest, with reasons for their choices and some dialogue. The worki
 
 **Done when.**
 - I prefer the new writer to the old one (*needs my eyes*; approved on 2026-12-24, after three tests.
-  The last wording changes came after those tests).
+  The last wording changes came after those tests, and
+  ran in `docs/runs/2026-12-24-04-luna-and-terra.md`).
 - `dotnet test` passes with the replay and roll-again recordings made again.
 - A scene that is not an inn or a bakery, with someone who does not know the answer, reads well (*needs
   my eyes*).
