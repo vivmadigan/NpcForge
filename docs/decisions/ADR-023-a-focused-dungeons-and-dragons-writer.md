@@ -33,8 +33,9 @@ show, easy to play, honest, with reasons for their choices and some dialogue.
 
 1. **The writer writes for a Dungeon Master running Dungeons & Dragons, 2024 rules.** It uses the game's
    words where they help at the table (Unwilling, Hesitant, Advantage, Insight) and never sets a DC.
-2. **`SKILL.md` holds what every character needs, and the tone file adds the flavour.** Example lines,
-   good and bad, are in the tone files, so one tone's lines never reach another.
+2. **`SKILL.md` holds what every character needs, and the tone file adds the flavour.** Examples,
+   good and bad, are in the tone files, so one tone's lines never reach another. Heartfelt describes its
+   good lines and does not quote them, because `gpt-6-luna` said the quoted ones word for word.
 3. **"What wins them over" and "What shuts them down" replace levers and anti-levers**, and an entry no
    longer names where it came from.
 4. **What the scene leaves open is written around**, in words that stay true either way, such as "a
