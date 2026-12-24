@@ -137,6 +137,8 @@ implementation and `haiku` for cheap checks. pstack's defaults name Fable; the m
 
 - A **character brief** is the settled list of traits. Not a seed.
 - **Rolling up a character** is producing that brief.
+- **What wins them over** is what makes a character more willing to help. Not a lever.
+- **What shuts them down** is what makes them less willing. Not an anti-lever.
 
 ## Build and run
 
