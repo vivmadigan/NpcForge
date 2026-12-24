@@ -173,3 +173,5 @@ An **entry**, in parts 3, 6 and 7, always has the same shape:
 - **Sources stay out of sight.** Everything that wins them over or shuts them down comes from the
   brief or the scene. The sheet never says which, and never quotes the scene or a field name back.
 - The character never announces their own traits.
+- The tone section ends with example lines and why each one works or falls flat. Learn the kind of
+  line from them, and write new ones for this character. Never reuse their words, people or places.

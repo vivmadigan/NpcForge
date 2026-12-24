@@ -23,3 +23,11 @@ cold, this section decides how it sounds. The brief still decides what is true.
 
 Write warm, plain dialogue with small, human details. They are honest, not dramatic. Avoid menace and cynicism. Avoid jokes at
 the character's expense.
+
+### Lines that work, and one that does not
+
+- **Works.** Asked about an old loss: "I don't talk about that. Please." It is plain, and the last
+  word does the work.
+- **Works.** Pushed for a secret: "Please don't turn something I've tried to protect into a thing
+  you can simply take." They say honestly what they are asking for.
+- **Falls flat.** "I opened my door to you. I won't open this one." It sounds written, not said.

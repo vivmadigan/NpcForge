@@ -21,3 +21,12 @@ sounds. The brief still decides what is true.
 
 Write plain, tense dialogue. Play any light trait as a real feature of a real person. Avoid gags,
 whimsy and sentimentality.
+
+### Lines that work, and one that does not
+
+- **Works.** Asked for a name: "The Brass Cup sells beds and beer. It does not sell introductions."
+  It is a flat no, and only this innkeeper could say it that way.
+- **Works.** Close to giving in: "If I tell you, what happens to me?" She is afraid and never says
+  so, and the players have to answer her.
+- **Falls flat.** "I watched her take a child in there, and then I came home and poured drinks." He
+  sums up his own guilt. People do not talk like that.

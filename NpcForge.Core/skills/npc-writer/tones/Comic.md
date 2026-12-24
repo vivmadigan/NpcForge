@@ -26,3 +26,14 @@ this section decides how it sounds. The brief still decides what is true.
 
 Write lively, specific dialogue, and let the comedy build between them and the players. Keep it
 light, apart from the one moment when the players touch what truly matters to them.
+
+### An exchange that works, and a line that does not
+
+- **Works.** The players need a key, and the baker who has it is needlessly competitive. She slides
+  it across the counter, then slides it back.
+  "First, say my bread is better than Harl's."
+  "It's better than Harl's."
+  "Louder. He's upstairs."
+  She means every word, the players get to play along, and the last line tops the first.
+- **Falls flat.** "The key to the mill, the key to my heart, or the key to good bread? Trick
+  question. It's all yeast." He is telling jokes at the players, and they have nothing to do.
