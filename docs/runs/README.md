@@ -34,7 +34,7 @@ the scene to record, with every answer spelled out so a changed default can't ch
 It is paid: ask the owner first, and commit before running it.
 
 ```text
-dotnet run --project NpcForge.Console -- --record NpcForge.Tests/Fixtures/replay.jsonl --seed 1 --provider openai --model gpt-6-luna --setting "an inn in a major city" --want "the name of a fence" --difficulty Wall --occupation innkeeper
+dotnet run --project NpcForge.Console -- --record NpcForge.Tests/Fixtures/replay.jsonl --seed 1 --provider openai --model gpt-6.1-terra --setting "an inn in a major city" --want "the name of a fence" --difficulty Wall --occupation innkeeper
 ```
 
 Re-record only after a deliberate behavior change, once it has settled, in the same PR. Never
@@ -57,7 +57,7 @@ after the character; the `[app] saved as` line says which file.
 Set `NPCFORGE_CHARACTERS` first only to choose the file yourself.
 
 ```text
-dotnet run --project NpcForge.Console -- --provider replay --recording NpcForge.Tests/Fixtures/replay.jsonl --seed 1 --model gpt-6-luna --setting "an inn in a major city" --want "the name of a fence" --difficulty Wall --occupation innkeeper
+dotnet run --project NpcForge.Console -- --provider replay --recording NpcForge.Tests/Fixtures/replay.jsonl --seed 1 --model gpt-6.1-terra --setting "an inn in a major city" --want "the name of a fence" --difficulty Wall --occupation innkeeper
 ```
 
 A `--record` run also saves to a temp file, so recording the fixture does not add an entry to
@@ -72,7 +72,7 @@ fixture, so re-record the two together. In Git Bash, after `dotnet build --no-in
 
 ```text
 printf 'again\nsave\n' > answers.txt
-NPCFORGE_CHARACTERS=<scratch file> dotnet run --project NpcForge.Console -- --record NpcForge.Tests/Fixtures/roll-again.jsonl --seed 1 --provider openai --model gpt-6-luna --setting "an inn in a major city" --want "the name of a fence" --difficulty Wall --occupation innkeeper < answers.txt
+NPCFORGE_CHARACTERS=<scratch file> dotnet run --project NpcForge.Console -- --record NpcForge.Tests/Fixtures/roll-again.jsonl --seed 1 --provider openai --model gpt-6.1-terra --setting "an inn in a major city" --want "the name of a fence" --difficulty Wall --occupation innkeeper < answers.txt
 ```
 
 `RollAgainTests` replays it.

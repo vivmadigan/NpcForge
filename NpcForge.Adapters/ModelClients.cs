@@ -25,7 +25,7 @@ public static class ModelClients
     // console's flag table, so the website's API calls the model the console calls (ADR-019,
     // decision 6). RunOptions' table reads them for --provider and --model.
     public const string DefaultProvider = "openai";
-    public const string DefaultModel = "gpt-6-luna";
+    public const string DefaultModel = "gpt-6.1-terra";
 
     public static IChatClient Create(string provider, string model, IConfiguration config, string? recording = null, bool? offline = null)
     {

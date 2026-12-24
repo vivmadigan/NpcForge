@@ -126,7 +126,6 @@ easily play, honest, with reasons for their choices and some dialogue. The worki
 - A Neutral tone, and a Serious with a threat behind it.
 - The interviewer once recorded a refusal ("doesnt want to talk about her") as what the character wants.
 - The app fills in the four traits at the top of the sheet.
-- The default model. The tests ran on `gpt-6.1-terra`, and the app's default is `gpt-6-luna`.
 - `lookup_archetype`, the namer and the interviewer: which of them stay, each settled by an ADR.
 
 ## 11. Change a saved character (draft, for later)

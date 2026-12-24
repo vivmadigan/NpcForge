@@ -63,7 +63,7 @@ Decision, Why, Consequences.
 - [ADR-020 Aspire is pinned to 13.6.5, not the 13.4.2 the spike ran](ADR-020-aspire-pinned-to-13-6-5.md) — accepted 2026-11-18; amends ADR-019 decision 9
 - [ADR-021 Friends use the site on Azure, through one run that owns its cap and reports its steps](ADR-021-friends-use-the-site-on-azure.md) — accepted 2026-11-27; amends ADR-014, ADR-016, ADR-017 and ADR-019; its PR order, the count of saves, `WriterTools` taking the report and EF Core as the database store's library amended 2026-11-29; the sign-in as built, without External ID, amended 2026-11-30; the monthly caps as built, and External ID as built with the `people` table moved to row 11, amended 2026-12-05
 - [ADR-022 A refusal the scene states never meets a rolled Easy](ADR-022-a-stated-refusal-never-rolls-easy.md) — accepted 2026-12-22; amends ADR-010 decision 3
-- [ADR-023 The writer writes supporting cast for a Dungeon Master, on a new sheet](ADR-023-a-focused-dungeons-and-dragons-writer.md) — accepted 2026-12-24; amends ADR-010 decision 5 and ADR-011 decision 4
+- [ADR-023 The writer writes supporting cast for a Dungeon Master, on a new sheet](ADR-023-a-focused-dungeons-and-dragons-writer.md) — accepted 2026-12-24; amends ADR-010 decision 5, ADR-011 decision 4 and the default model in ADR-009 and ADR-021
 
 ADR-004 was reserved for the server layers by a plan that no longer exists, and was never written.
 Older records mention plan versions and `PLAN.md`; those are in git at commit `cd20b60`.
