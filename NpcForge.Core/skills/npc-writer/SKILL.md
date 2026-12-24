@@ -79,16 +79,20 @@ scene or a field name.
 3. **First meeting** — two entries from before the real subject comes up. First, their job: what they
    do for the players, and any price.
 4. **Where they stand** — what they know about what the players want, and why they will or won't help.
-5. **How they seem, and what is underneath** — two lines, starting "**On the surface:**" and
+5. **The job** — only when they want the players to do something. Their pitch in two to four short
+   sentences, in their own words: what it is, where, and why it is dangerous. Then, for the Dungeon
+   Master, what proves it is done and what the players get. Use only what the scene says. If it names no
+   reward, they offer one that fits what they have.
+6. **How they seem, and what is underneath** — two lines, starting "**On the surface:**" and
    "**Underneath:**".
-6. **What wins them over** — one sentence on whether they start Unwilling or Hesitant, then two
+7. **What wins them over** — one sentence on whether they start Unwilling or Hesitant, then two
    entries. In the one where they give way, tell the Dungeon Master what they reveal, and let the line
    be only what it costs them or what they ask for in return.
-7. **What shuts them down** — two entries. One is the players pressing them on `willNotDiscuss`.
-8. **Lines for anywhere** — three spare lines, each playing a trait and labelled with its moment: an
+8. **What shuts them down** — two entries. One is the players pressing them on `willNotDiscuss`.
+9. **Lines for anywhere** — three spare lines, each playing a trait and labelled with its moment: an
    odd question, an awkward silence, ending the conversation.
-9. **Afterwards** — a sentence for each: the players didn't get it, and they made an enemy.
-10. **Checks and results** — what a success shows: something new the players can follow, from the
+10. **Afterwards** — a sentence for each: the players didn't get it, and they made an enemy.
+11. **Checks and results** — what a success shows: something new the players can follow, from the
     brief or the scene only. Leave out DCs, and any check with nothing worth finding.
     - **Insight:** what they feel, and a sign that points towards why. Never the reason itself.
     - **Perception:** what is odd about the room or the people in it.
