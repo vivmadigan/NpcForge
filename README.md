@@ -35,21 +35,25 @@ writing. The dice give the variety.
 3. The model gets the brief as settled fact, plus writing guidance, and writes the character in a
    fixed order:
    - **Their name**, as the namer gave it.
+   - **Who they are.** How they come across, a habit, a weakness and one thing they are wrong
+     about, as the dice rolled them.
    - **Read it to the table.** A few sentences to read aloud as the party walks in: the room from
      your scene, how they look, what they are doing, and the first thing they say.
-   - **Who they are.** One line of history.
+   - **First meeting.** What they say and do before the real subject comes up, starting with their job.
    - **Where they stand** on what the players want.
    - **How they seem, and what is underneath.**
-   - **Levers.** Two or three things that would move them, each with a line of dialogue.
-   - **Anti-levers.** Two or three things that would harden them, each with a line.
-   - **Afterwards.** What they do if the players got what they wanted, did not, or made an enemy.
+   - **What wins them over.** Two things that make them more willing to help, each with a line to say.
+   - **What shuts them down.** Two things that make them less willing, each with a line.
+   - **Lines for anywhere.** Three spare lines, for an odd question, a silence or a goodbye.
+   - **Afterwards.** What they do if the players did not get what they wanted, or made an enemy.
+   - **Checks and results.** What Insight, Perception or Investigation shows.
 4. You choose what to keep. After each character the app asks: `save` keeps it, brief and text
    together, under the next number; `again` rolls new dice for the same scene and writes a new
    character; `leave` ends the run with nothing saved. `--list` shows every save, and
    `--load <number>` prints one back.
 
-**Levers come from the brief.** Left alone, a model offers bribe, persuade and intimidate in every
-scene. Tied to the brief, they get specific: a man who will not talk because he is afraid of being
+**What wins them over comes from the brief and the scene.** Left alone, a model offers bribe,
+persuade and intimidate in every scene. Tied to the brief, it gets specific: a man who will not talk because he is afraid of being
 seen to take a side can be moved by being offered cover, or a version of events he can deny later.
 
 ## Difficulty
