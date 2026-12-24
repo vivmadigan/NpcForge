@@ -16,7 +16,7 @@ like them.
 
 These parts of the sheet change:
 
-- **First meeting.** The hook comes up in the second entry, while they work.
+- **The job.** The hook, if there is one. They bring it up while they work.
 - **Where they stand.** What they make of the players, and what they want from them: the hook if there
   is one, and the twist.
 - **What wins them over.** Each entry also says what their goodwill earns, such as a better deal, the

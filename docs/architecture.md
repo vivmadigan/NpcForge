@@ -313,7 +313,9 @@ Roll, save, load and list are plain methods the app calls (`Dice.Roll`, and `ICh
   own), it throws.
 - **The loop sets its tools on a copy of the options it is given**, so the caller's options come
   back as they went in, and one set serves the interview, the namer and the writer
-  (`AgentLoopTests`). The lab still copies them per variant, for its temperature.
+  (`AgentLoopTests`). The lab still copies them per variant, for its temperature. The writer alone gets a
+  higher temperature with the model's thinking off, on the default model only (`ModelOptions.ForWriting`,
+  ADR-024).
 
 `IToolSource` is the seam to where tools come from (`ConsoleTool` in the app, `FakeToolSource` in tests).
 `IChatClient` from Microsoft.Extensions.AI is the seam to the vendor, and `ModelClients.Create` is

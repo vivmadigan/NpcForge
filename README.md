@@ -36,11 +36,13 @@ writing. The dice give the variety.
    fixed order:
    - **Their name**, as the namer gave it.
    - **Who they are.** How they come across, a habit, a weakness and one thing they are wrong
-     about, as the dice rolled them.
+     about, as the dice rolled them. The weakness comes with a moment to read aloud that hints at it.
    - **Read it to the table.** A few sentences to read aloud as the party walks in: the room from
      your scene, how they look, what they are doing, and the first thing they say.
    - **First meeting.** What they say and do before the real subject comes up, starting with their job.
    - **Where they stand** on what the players want.
+   - **The job**, when your scene has them ask the players for something: their pitch, what counts as
+     done and what the players get.
    - **How they seem, and what is underneath.**
    - **What wins them over.** Two things that make them more willing to help, each with a line to say.
    - **What shuts them down.** Two things that make them less willing, each with a line.

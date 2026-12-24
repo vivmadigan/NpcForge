@@ -123,6 +123,7 @@ easily play, honest, with reasons for their choices and some dialogue. The worki
 
 **Tasks.**
 - The writer's skill, its tones and its sheet. ADR-023.
+- The job they give the players, and a moment that shows their weakness. ADR-024.
 - The wants dice: seven vague wants out, seven new ones in.
 - A Neutral tone, and a Serious with a threat behind it.
 - The interviewer once recorded a refusal ("doesnt want to talk about her") as what the character wants.
