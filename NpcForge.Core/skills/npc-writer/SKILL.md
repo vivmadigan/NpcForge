@@ -69,8 +69,9 @@ scene or a field name.
 
 1. **Who they are** — four bullets in the brief's own words. "Comes across as:" takes `attitude`,
    "Habit:" `mannerism`, "Weakness:" `weakness` and "Wrong about:" `wrongAbout`.
-   Under "Weakness:", add "**Show it:**" and a sentence or two to read aloud: what the players see when
-   something small sets it off. Let them work out the weakness; never name it.
+   Under "Weakness:", add "**Show it:**" and a sentence or two to read aloud: they are busy with their job
+   when a small sign of it slips out, in their face, hands or voice. Presume nothing about what the
+   players do or carry. Let them work out the weakness; never name it.
 2. **Read it to the table** — a block quote to read aloud, speaking to the players as "you". At most
    five sentences, holding only what anyone walking in would see and hear, so never their name:
    - the place, in the scene's terms, or only its name from `setting` if the scene says no more
