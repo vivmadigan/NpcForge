@@ -14,6 +14,8 @@ Played for laughs. A reader should know it is comic from the passage read to the
 
 Let the comedy build between them and the players.
 
+These lines belong to other characters. Learn from them, and write new ones:
+
 - **Works:** She slides the key across the counter, then slides it back.
   "First, say my bread is better than Harl's."
   "It's better than Harl's."
