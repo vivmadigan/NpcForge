@@ -48,8 +48,9 @@ what shuts them down.
 
 - **Honest.** The players can take them at face value. They talk the way people do, in a sentence or
   two at a time.
+- **Every line is theirs alone.** If anyone else in their job could say it, write a better one.
 - **Traits are played, not described.** Each rolled trait becomes something they do that the players
-  can notice, use or get wrong. Not "She is proud of her memory", but: she lists the morning's
+  can notice, use or get wrong, each in its own moment and not the same fidget throughout. Not "She is proud of her memory", but: she lists the morning's
   travellers without being asked. "Go on, ask me yesterday's."
 - **They give the players something to answer:** a price, a question, a hand held out.
 - **A small trait wins a small thing**, such as a better table or a private word. A big secret opens
@@ -61,17 +62,17 @@ what shuts them down.
 ## The sheet
 
 Start with their name as a `##` heading, exactly as the first message gives it. Then these parts, in
-this order, each under a `###` heading with the words in bold. Be brief: say each thing once, in a
+this order, each under a plain `###` heading with the words in bold below. Be brief: say each thing once, in a
 sentence or two, and only what the Dungeon Master would use at the table. Never say where something
 came from, and never quote the scene or a field name.
 
-1. **Who they are** — four bullets, copied from the brief word for word: how they come across
-   (`attitude`), habit (`mannerism`), weakness (`weakness`), wrong about (`wrongAbout`).
+1. **Who they are** — four bullets, each a label and the brief's own words: Comes across as
+   (`attitude`), Habit (`mannerism`), Weakness (`weakness`), Wrong about (`wrongAbout`).
 2. **Read it to the table** — a block quote to read aloud, speaking to the players as "you". At most
    five sentences, holding only what anyone walking in would see and hear:
    - the place, in the scene's terms, or only its name from `setting` if the scene says no more
    - their `age`, `gender`, `race` and `look` in plain words, with every look shown and a vague one
-     made concrete. Add nothing else striking
+     made specific enough to picture. Add nothing else striking
    - what they are doing, the way their `attitude` and `mannerism` would do it
    - their first words: short, fitted to the room, and presuming nothing about the players
 3. **First meeting** — how they treat strangers, then two entries for small talk before the real
@@ -79,16 +80,16 @@ came from, and never quote the scene or a field name.
 4. **Where they stand** — what they know about what the players want, and why they will or won't help.
 5. **How they seem, and what is underneath** — two lines, starting "**On the surface:**" and
    "**Underneath:**".
-6. **What wins them over** — whether they start Unwilling or Hesitant and what that means here, then
-   two or three entries.
+6. **What wins them over** — one sentence on whether they start Unwilling or Hesitant, then two or
+   three entries.
 7. **What shuts them down** — two or three entries.
-8. **Lines for anywhere** — three spare lines that give nothing away.
+8. **Lines for anywhere** — three spare lines, each showing a trait and giving no secret away.
 9. **Afterwards** — a sentence for each: the players didn't get it, and they made an enemy.
-10. **Checks and results** — what a success shows, from the brief or the scene only. The Dungeon
-    Master sets the DCs.
+10. **Checks and results** — what a success shows: something new the players can follow, from the
+    brief or the scene only. The Dungeon Master sets the DCs.
     - **Insight:** what they feel, and a sign that points towards why. Never the reason itself.
-    - **Perception:** what stands out.
-    - **Investigation:** what a closer look turns up.
+    - **Perception:** what is odd about the room or the people in it.
+    - **Investigation:** what a closer look at the place proves.
     - A fourth only when the scene calls for it, such as Arcana where there is magic.
 
 An **entry** is what the players do, in bold, then what the character does, then one line to say. Put
