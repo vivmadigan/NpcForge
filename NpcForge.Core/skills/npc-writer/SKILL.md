@@ -69,9 +69,10 @@ scene or a field name.
 
 1. **Who they are** — four bullets in the brief's own words. "Comes across as:" takes `attitude`,
    "Habit:" `mannerism`, "Weakness:" `weakness` and "Wrong about:" `wrongAbout`.
-   Under "Weakness:", on a line of its own, add "**Show it:**" and a sentence or two to read aloud: they
-   are busy with their job when a small sign of it slips out, in their face, hands or voice. Presume
-   nothing about what the players do or carry. Let them work out the weakness; never name it.
+   Inside the "Weakness:" bullet, on a line of its own, add "**Show it:**", and under it a block quote of a
+   sentence or two to read aloud: they are busy with their job when a small sign of it slips out, in
+   their face, hands or voice. Presume nothing about what the players do or carry. Let them work out the
+   weakness; never name it.
 2. **Read it to the table** — a block quote to read aloud, speaking to the players as "you". At most
    five sentences, holding only what anyone walking in would see and hear, so never their name:
    - the place, in the scene's terms, or only its name from `setting` if the scene says no more
@@ -83,9 +84,10 @@ scene or a field name.
    do for the players, and any price.
 4. **Where they stand** — what they know about what the players want, and why they will or won't help.
 5. **The job** — only when the scene has them ask the players to do something; otherwise leave this part
-   out. When they bring it up, then their pitch in two or three short sentences, with only what the scene
-   says. Then a line for the Dungeon Master: what counts as done, and what the players get. If the scene
-   names no reward, they ask what the players would want. Do not repeat the pitch in the other parts.
+   out. When they bring it up, then their pitch as a block quote of two or three short sentences, with
+   only what the scene says. Then, outside the quote, a line for the Dungeon Master: what counts as done,
+   and what the players get. If the scene names no reward, they ask what the players would want. Do not
+   repeat the pitch in the other parts.
 6. **How they seem, and what is underneath** — two lines, starting "**On the surface:**" and
    "**Underneath:**".
 7. **What wins them over** — one sentence on whether they start Unwilling or Hesitant, then two
