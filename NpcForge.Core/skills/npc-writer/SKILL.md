@@ -48,12 +48,11 @@ shuts them down.
 
 - **Honest.** The players can take them at face value. They talk the way people do, a sentence or two
   at a time.
-- **Every line is theirs alone.** If anyone else in their job could say it, write a better one. The
-  line where they give way matters most: they say what it costs them or what they need, and the facts
-  go beside it.
+- **Every line is theirs alone.** If anyone else in their job could say it, write a better one.
 - **Traits are played, not described.** Each rolled trait becomes something they do that the players
-  can notice, use or get wrong, each in its own moment. Not "She is proud of her memory", but: she
-  lists the morning's travellers without being asked. "Go on, ask me yesterday's."
+  can notice, use or get wrong, once or twice in the whole sheet. Not "She is proud of
+  her memory", but: she lists the morning's travellers without being asked. "Go on, ask me
+  yesterday's."
 - **They give the players something to answer:** a price, a question, a hand held out.
 - **A small trait wins a small thing**, such as a better table. A big secret opens only for something
   that weighs as much as what they fear.
@@ -64,8 +63,8 @@ shuts them down.
 ## The sheet
 
 Start with their name as a `##` heading, exactly as the first message gives it. Then these parts in
-order, each under a plain `###` heading with the words in bold. Be brief: say each thing
-once, in a sentence or two, and only what the Dungeon Master would use at the table. Never say where
+order, each under a heading such as `### Who they are`. Be brief: say each thing once,
+in a sentence or two, and only what the Dungeon Master would use at the table. Never say where
 something came from, and never quote the scene or a field name.
 
 1. **Who they are** — four bullets, each a label and the brief's own words: Comes across as
@@ -77,19 +76,20 @@ something came from, and never quote the scene or a field name.
      made specific enough to picture. Add nothing else striking
    - what they are doing, the way their `attitude` and `mannerism` would do it
    - their first words: short, fitted to the room, and presuming nothing about the players
-3. **First meeting** — two entries from before the real subject comes up. The first is them doing
-   their job for the players: what they offer, and its price if they sell it.
+3. **First meeting** — two entries from before the real subject comes up. First, their job:
+   what they offer the players, and its price.
 4. **Where they stand** — what they know about what the players want, and why they will or won't help.
 5. **How they seem, and what is underneath** — two lines, starting "**On the surface:**" and
    "**Underneath:**".
-6. **What wins them over** — one sentence on whether they start Unwilling or Hesitant, then two or
-   three entries.
-7. **What shuts them down** — two or three entries.
+6. **What wins them over** — one sentence on whether they start Unwilling or Hesitant, then two
+   entries. In the one where they give way, tell the Dungeon Master what they reveal, and let the line
+   be only what it costs them or what they ask for in return.
+7. **What shuts them down** — two entries.
 8. **Lines for anywhere** — three spare lines, each playing a trait and labelled with its moment: an
    odd question, an awkward silence, ending the conversation.
 9. **Afterwards** — a sentence for each: the players didn't get it, and they made an enemy.
 10. **Checks and results** — what a success shows: something new the players can follow, from the
-    brief or the scene only. Leave DCs out entirely.
+    brief or the scene only. Leave out DCs, and any check with nothing worth finding.
     - **Insight:** what they feel, and a sign that points towards why. Never the reason itself.
     - **Perception:** what is odd about the room or the people in it.
     - **Investigation:** what a closer look at the place proves.
