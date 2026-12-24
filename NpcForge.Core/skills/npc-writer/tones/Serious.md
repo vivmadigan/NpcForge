@@ -8,11 +8,12 @@ sounds. The brief still decides what is true.
   doing it carefully and watchfully, and their first words are short and guarded. What presses on
   them stays for the parts below.
 - **Who they are.** The line of history is a hard fact: a loss, a debt, a danger survived.
+- **First meeting.** Polite enough, and brief. They answer the question asked and offer nothing more.
 - **Where they stand.** Their position is about consequences: what happens to them, or to someone
   else, if they get it wrong.
 - **How they seem.** Controlled and watchful. Underneath, show the pressure they are under, and
   what they are afraid of.
-- **Levers and anti-levers.** Each one carries risk or cost. Their lines are short, guarded and
+- **What wins them over, and what shuts them down.** Each one carries risk or cost. Their lines are short, guarded and
   weighed, and often leave the important thing unsaid.
 - **Wall.** The refusal is dangerous to push on. Pressing it has consequences for the players as
   well as for them.
