@@ -53,8 +53,9 @@ writing. The dice give the variety.
    `--load <number>` prints one back.
 
 **What wins them over comes from the brief and the scene.** Left alone, a model offers bribe,
-persuade and intimidate in every scene. Tied to the brief, it gets specific: a man who will not talk because he is afraid of being
-seen to take a side can be moved by being offered cover, or a version of events he can deny later.
+persuade and intimidate in every scene. Tied to the brief, it gets specific: a man who will not talk
+because he is afraid of being seen to take a side can be moved by being offered cover, or a version of
+events he can deny later.
 
 ## Difficulty
 
@@ -111,13 +112,13 @@ Works end to end on OpenAI and Anthropic, from the console. The website runs on 
 person signs in through Microsoft Entra External ID and keeps their own characters. A free run is on the
 stand-in model, and signs in through a stand-in or through External ID. On a paid model, what each person and everyone together may spend is capped in
 dollars each month. You describe a scene, the interview asks only for a missing place or role, the dice settle the brief, a
-namer names the character inside its dice, and a writer writes a sheet that opens with a passage to
+namer names the character inside its dice, and a writer writes a sheet with a passage to
 read to your players. Then you save it, roll again for the same scene, or leave.
 `dotnet run --project NpcForge.AppHost` starts the website; the console's `--list` and `--load` open
 any of its own saves for free, and `--lab` compares writers side by side or blind. A recorded run replays the
 whole app in the free tests, so a change can be checked without paying.
 
-Next: the deploy, so friends can use it, then editing a saved character.
+Next: better NPC writing and the deploy, so friends can use it, then editing a saved character.
 What each epic proved is in [docs/architecture.md](docs/architecture.md) "How it was built", and what
 comes next is in [ROADMAP.md](ROADMAP.md).
 

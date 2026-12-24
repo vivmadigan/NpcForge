@@ -114,7 +114,8 @@ easily play, honest, with reasons for their choices and some dialogue. The worki
 - Every paid run is asked for first, with its command.
 
 **Done when.**
-- I prefer the new writer to the old one (*needs my eyes*; approved on 2026-12-24, after three tests).
+- I prefer the new writer to the old one (*needs my eyes*; approved on 2026-12-24, after three tests.
+  The last wording changes came after those tests).
 - `dotnet test` passes with the replay and roll-again recordings made again.
 - A scene that is not an inn or a bakery, with someone who does not know the answer, reads well (*needs
   my eyes*).

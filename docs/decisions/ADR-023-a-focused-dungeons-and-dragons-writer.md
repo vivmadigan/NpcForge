@@ -4,7 +4,8 @@
 - **Date:** 2026-12-24
 - **Supersedes:** no record whole. It amends the gaps the writer leaves in ADR-010 decision 5
   and ADR-011 decision 4, and the order of the sheet's parts in ADR-011 decision 4. The passage's other
-  rules stand.
+  rules stand, except that nothing now says when they give their name, or that their first words never say
+  what they want.
 
 ## Context
 
@@ -65,5 +66,5 @@ does, and it can be read aloud.
 - A saved character keeps the sheet it was saved with. The website shows a sheet as Markdown and reads no
   heading, so no page changes.
 - Three paid tests on 2026-12-24 are the evidence (`docs/runs/2026-12-24-01-writer-rewrite-checks.md`).
-  They were read openly, on two scenes and one seed.
+  They were read openly, on two scenes and one seed. The last wording changes came after them.
 - A Neutral tone and a darker Serious are left for a change of their own.
