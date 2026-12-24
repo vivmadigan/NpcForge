@@ -15,7 +15,7 @@ public class RunOptionsTests
         var run = RunOptions.Parse([]);
 
         Assert.Equal("openai", run.Provider);
-        Assert.Equal("gpt-6-luna", run.Model);
+        Assert.Equal("gpt-6.1-terra", run.Model);
         Assert.Equal("an inn in a major city", run.Setting);
         Assert.Equal("the name of a fence", run.Want);
         Assert.Equal("Wall", run.Difficulty);
@@ -108,7 +108,7 @@ public class RunOptionsTests
 
         Assert.DoesNotContain("--tone", withNone);
         Assert.Equal(
-            ["--seed", "1", "--model", "gpt-6-luna",
+            ["--seed", "1", "--model", "gpt-6.1-terra",
              "--setting", "an inn in a major city", "--want", "the name of a fence",
              "--difficulty", "Wall", "--occupation", "innkeeper",
              "--tone", "Comic", "--family-letter", "V"],

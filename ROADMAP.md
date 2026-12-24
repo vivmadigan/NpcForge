@@ -36,10 +36,11 @@ Two rules for every epic, now that the Safety net exists:
 | # | Epic | In one line |
 | --- | --- | --- |
 | 6 | Friends can use it | The front end gets logins, a database and a spending cap, deployed |
+| 15 | Better NPC writing | The writer's characters get better to run at the table |
 | 11 | Change a saved character | Change a saved character without starting over. For later |
 
-Epic 6 comes first. The pages make real characters through `NpcForge.Api` on my machine, with no
-logins (epic 14). Epic 6 adds the logins, the database and the deploy, and has choices still open,
+Epics 6 and 15 are both under way. The pages make real characters through `NpcForge.Api` on my
+machine, with no logins (epic 14). Epic 6 adds the logins, the database and the deploy, and has choices still open,
 listed in it. Epic 11 is a draft: sharpen it before it starts. It waits until after the website.
 
 ## 6. Friends can use it
@@ -71,7 +72,7 @@ behind that.
   it failing with the owner filter removed.
 - A test shows a run refused, with no model call, once a person's cap or the total cap is reached.
 - A test shows a sign-up by someone not invited is refused.
-- The replay and roll-again tests pass on the unchanged fixtures.
+- The replay and roll-again tests pass on the fixtures as epic 15 leaves them.
 - A browser test against the site running locally, on a stand-in model, logs in, makes a character,
   logs out and back in, and finds it.
 - On the deployed site, a test logs in and lists that person's saves, with no model call.
@@ -100,6 +101,33 @@ behind that.
   `IOException` that no front end reports as one line.
 
 **Not in this epic.** Changing a saved character (epic 11). Sharing characters between friends.
+
+## 15. Better NPC writing
+
+**Goal.** The writer's characters get better to run at the table: supporting cast a Dungeon Master can
+easily play, honest, with reasons for their choices and some dialogue. The working record is my doc
+"Epic: better NPC writing".
+
+**Constraints.**
+- The dice still settle every trait, and code picks every file the writer reads.
+- Subtract before adding. The writer's files stay focused and short.
+- Every paid run is asked for first, with its command.
+
+**Done when.**
+- I prefer the new writer to the old one (*needs my eyes*; approved on 2026-12-24, after three tests.
+  The last wording changes came after those tests, and
+  ran in `docs/runs/2026-12-24-04-luna-and-terra.md`).
+- `dotnet test` passes with the replay and roll-again recordings made again.
+- A scene that is not an inn or a bakery, with someone who does not know the answer, reads well (*needs
+  my eyes*).
+
+**Tasks.**
+- The writer's skill, its tones and its sheet. ADR-023.
+- The wants dice: seven vague wants out, seven new ones in.
+- A Neutral tone, and a Serious with a threat behind it.
+- The interviewer once recorded a refusal ("doesnt want to talk about her") as what the character wants.
+- The app fills in the four traits at the top of the sheet.
+- `lookup_archetype`, the namer and the interviewer: which of them stay, each settled by an ADR.
 
 ## 11. Change a saved character (draft, for later)
 
@@ -145,8 +173,7 @@ was built".
 - **A front end to click through** (epic 12, 2026-11-15). The two pages on made-up data. ADR-017,
   lessons 018 to 020 and `docs/design/epic-12-api-needs.md`.
 - **A forge in a cavern** (epic 13, 2026-11-16). The pages' look. ADR-018 and lessons 021 and 022.
-  Left open: the sheet still repeats the name and names brief fields in its lever headings, which
-  needs a paid re-record.
+  Left open: the sheet still repeats the name. It no longer names brief fields (ADR-023).
 - **The website makes real characters** (epic 14, 2026-11-19). The pages call `NpcForge.Api`. ADR-019
   and ADR-020. Left to my eyes: the paid make, save and reopen in the browser, the Aspire dashboard
   and the failure state's look.

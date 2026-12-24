@@ -1,26 +1,25 @@
 ## Tone: Comic
 
-This character is played for laughs. The tone must be unmistakable: someone reading only your
-text should know it is comic from the passage read to the table. Where the instructions above sound grave,
-this section decides how it sounds. The brief still decides what is true.
+Played for laughs. A reader should know it is comic from the passage read to the table.
 
-- **Read it to the table.** The place stays plain; the comedy starts with them. The players should
-  be smiling before the character speaks: they are at their work as the party walks in, doing it a
-  little absurdly, and their first words are a joke. Their look is described plainly and is never
-  the joke.
-- **Who they are.** The line of history is a comic one: a small, specific, absurd fact about them
-  that the table will remember.
-- **Where they stand.** Their position is real, and their reasons for it are ridiculous, petty or
-  wildly out of proportion.
-- **How they seem.** Give them one comic engine and run it hard: vanity, panic, pedantry, a strange
-  obsession, total misplaced confidence. What is underneath can be true and still funny.
-- **Levers and anti-levers.** Each one is a joke the players can play: flattery that works far too
-  well, a bribe in exactly the wrong currency, a threat they take personally for the wrong reason.
-  Every line of dialogue should get a laugh or a groan.
-- **Wall still means wall.** They do not give way easily. Their stubbornness is the comedy:
-  absurd excuses, escalating bargains, a refusal they defend with total conviction.
-- **Afterwards.** End each outcome on a comic note, such as a grudge over something trivial or
-  telling the story badly to everyone.
+- **Read it to the table, and First meeting.** They do their work a little absurdly, and what they say
+  is funny because they mean it. The place and their look stay plain, and are never the joke.
+- **Where they stand.** Their position is real, and their reasons are petty or wildly out of
+  proportion. A grave reason the scene gives stays grave, with the pettiness beside it.
+- **How they seem.** One comic engine, run hard: vanity, panic, pedantry, misplaced confidence.
+- **What wins them over, and what shuts them down.** Each one is a joke the players can play along
+  with: a petty demand to meet, flattery that works far too well on small things, a bribe in the
+  wrong currency. A refusal is stubborn, and defended with total conviction.
+- **Afterwards.** Each outcome ends on something trivial, such as a grudge.
 
-Write lively, specific, quotable dialogue. Avoid grim detail, menace and sorrow. Nothing here
-should read as tense or sad.
+Let the comedy build between them and the players.
+
+These lines belong to other characters. Learn from them, and write new ones:
+
+- **Works:** She slides the key across the counter, then slides it back.
+  "First, say my bread is better than Harl's."
+  "It's better than Harl's."
+  "Louder. He's upstairs."
+  She means every word, and the players get to play along.
+- **Falls flat:** "The key to the mill, the key to my heart, or the key to good bread? Trick question.
+  It's all yeast." He tells jokes at the players, and they have nothing to do.

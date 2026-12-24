@@ -8,8 +8,8 @@ character is; a model writes them. A .NET console app that calls one core librar
 Two goals:
 
 1. **A real product.** A GM describes a scene and gets back a character whose variety comes from
-   dice, with levers, anti-levers and consequences that trace back to the brief. `README.md` says
-   what and why.
+   dice, with what wins them over, what shuts them down and what happens afterwards, all from the
+   brief. `README.md` says what and why.
 2. **A practice ground for AI engineering.** I am the architect. I set the task, the constraints
    and what done looks like, make the decisions, and judge the evidence. Agents write the code.
    The skill I am practising is directing agents well and knowing what to check.
@@ -137,6 +137,8 @@ implementation and `haiku` for cheap checks. pstack's defaults name Fable; the m
 
 - A **character brief** is the settled list of traits. Not a seed.
 - **Rolling up a character** is producing that brief.
+- **What wins them over** is what makes a character more willing to help. Not a lever.
+- **What shuts them down** is what makes them less willing. Not an anti-lever.
 
 ## Build and run
 

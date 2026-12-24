@@ -449,7 +449,7 @@ What a run reports, and how the page hears it:
 
 Each has a default, so the build can start.
 
-- **The friends' model.** Default: gpt-6-luna, the console's default, through the API's model
+- **The friends' model.** Default: gpt-6.1-terra since 2026-12-24 (ADR-023, decision 8), before that gpt-6-luna, the console's default, through the API's model
   setting and its two prices. Settle it before a friend's first paid run. A new model needs its
   prices changed with it.
 - **Whether the API stays running when idle.** Default: one copy stays running. Scaling to zero is
