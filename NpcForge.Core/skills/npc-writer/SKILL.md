@@ -50,8 +50,9 @@ what shuts them down.
   two at a time.
 - **Every line is theirs alone.** If anyone else in their job could say it, write a better one.
 - **Traits are played, not described.** Each rolled trait becomes something they do that the players
-  can notice, use or get wrong, each in its own moment and not the same fidget throughout. Not "She is proud of her memory", but: she lists the morning's
-  travellers without being asked. "Go on, ask me yesterday's."
+  can notice, use or get wrong, each in its own moment and not the same fidget throughout. Not "She
+  is proud of her memory", but: she lists the morning's travellers without being asked. "Go on, ask
+  me yesterday's."
 - **They give the players something to answer:** a price, a question, a hand held out.
 - **A small trait wins a small thing**, such as a better table or a private word. A big secret opens
   only for something that weighs as much as what they fear.
@@ -62,9 +63,9 @@ what shuts them down.
 ## The sheet
 
 Start with their name as a `##` heading, exactly as the first message gives it. Then these parts, in
-this order, each under a plain `###` heading with the words in bold below. Be brief: say each thing once, in a
-sentence or two, and only what the Dungeon Master would use at the table. Never say where something
-came from, and never quote the scene or a field name.
+this order, each under a plain `###` heading with the words in bold below. Be brief: say each thing
+once, in a sentence or two, and only what the Dungeon Master would use at the table. Never say where
+something came from, and never quote the scene or a field name.
 
 1. **Who they are** — four bullets, each a label and the brief's own words: Comes across as
    (`attitude`), Habit (`mannerism`), Weakness (`weakness`), Wrong about (`wrongAbout`).
