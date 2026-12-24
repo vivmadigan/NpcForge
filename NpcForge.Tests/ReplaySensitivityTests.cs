@@ -144,13 +144,10 @@ public class ReplaySensitivityTests : IDisposable
         foreach (var line in File.ReadLines(path).Skip(1))
         {
             var call = JsonSerializer.Deserialize<RecordedCall>(line, Recording.Json)!;
-            var options = new ChatOptions
-            {
-                MaxOutputTokens = call.Request.Options.GetProperty("maxOutputTokens").GetInt32(),
-                ModelId = call.Request.Options.GetProperty("modelId").GetString(),
-                Tools = [.. call.Request.Tools.Select(t =>
-                    (AITool)AIFunctionFactory.CreateDeclaration(t.Name, t.Description, t.Schema))],
-            };
+            // Every recorded setting, because the writer's calls carry more of them than the namer's (ADR-024).
+            var options = call.Request.Options.Deserialize<ChatOptions>(Recording.Json)!;
+            options.Tools = [.. call.Request.Tools.Select(t =>
+                (AITool)AIFunctionFactory.CreateDeclaration(t.Name, t.Description, t.Schema))];
             requests.Add(new Request(call.Request.Messages, options));
         }
 
