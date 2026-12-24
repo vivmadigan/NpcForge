@@ -8,11 +8,11 @@ Played for laughs. A reader should know it is comic from the passage read to the
   proportion. A grave reason the scene gives stays grave, with the pettiness beside it.
 - **How they seem.** One comic engine, run hard: vanity, panic, pedantry, misplaced confidence.
 - **What wins them over, and what shuts them down.** Each one is a joke the players can play along
-  with: a petty demand to meet, flattery that works far too well, a bribe in the wrong currency. A
-  refusal is stubborn, and defended with total conviction.
+  with: a petty demand to meet, flattery that works far too well on small things, a bribe in the
+  wrong currency. A refusal is stubborn, and defended with total conviction.
 - **Afterwards.** Each outcome ends on something trivial, such as a grudge.
 
-Let the comedy build between them and the players. Keep it light.
+Let the comedy build between them and the players.
 
 - **Works:** She slides the key across the counter, then slides it back.
   "First, say my bread is better than Harl's."

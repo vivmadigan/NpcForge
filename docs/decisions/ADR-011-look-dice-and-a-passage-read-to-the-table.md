@@ -1,6 +1,7 @@
 # ADR-011: Look dice join the brief, and the writer opens with a passage read to the table
 
-- **Status:** accepted
+- **Status:** accepted. Amended 2026-12-24 by ADR-023: the passage comes after the four traits, the
+  sheet's other parts change, and no part holds a gap in square brackets (Decision 4).
 - **Date:** 2026-11-02
 - **Supersedes:** two lines of earlier records, each named where it changes. ADR-009 decision 1's
   dice gain seven casts after ADR-010's thirteenth die, so the thirteenth is no longer cast last
