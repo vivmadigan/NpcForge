@@ -21,8 +21,8 @@ cold, this section decides how it sounds. The brief still decides what is true.
 - **Afterwards.** Each outcome is one small thing they do: a thank-you, a seat kept free, a door
   left open.
 
-Write warm, plain dialogue with small, human details. They are honest, not dramatic. Avoid menace and cynicism. Avoid jokes at
-the character's expense.
+Write warm, plain dialogue with small, human details. They are honest, not dramatic.
+Avoid menace and cynicism. Avoid jokes at the character's expense.
 
 ### Lines that work, and one that does not
 

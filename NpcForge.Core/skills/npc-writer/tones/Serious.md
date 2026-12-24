@@ -13,8 +13,8 @@ sounds. The brief still decides what is true.
   else, if they get it wrong.
 - **How they seem.** Controlled and watchful. Underneath, show the pressure they are under, and
   what they are afraid of.
-- **What wins them over, and what shuts them down.** Each one carries risk or cost. Their lines are short, guarded and
-  weighed, and often leave the important thing unsaid.
+- **What wins them over, and what shuts them down.** Each one carries risk or
+  cost. Their lines are short, guarded and weighed, and often leave the important thing unsaid.
 - **Wall.** The refusal is dangerous to push on. Pressing it has consequences for the players as
   well as for them.
 - **Afterwards.** Each outcome has a cost that lasts.
