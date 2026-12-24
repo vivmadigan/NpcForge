@@ -5,7 +5,8 @@
 - **Supersedes:** no record whole. It amends the gaps the writer leaves in ADR-010 decision 5
   and ADR-011 decision 4, and the order of the sheet's parts in ADR-011 decision 4. The passage's other
   rules stand, except that the passage never holds their name, and nothing now says that their first words
-  never say what they want. It replaces the model in ADR-009's fifth owner's choice (Decision 8).
+  never say what they want. Decision 8 replaces the model in ADR-009's fifth owner's
+  choice and ADR-021's default for the friends' model.
 
 ## Context
 
@@ -47,9 +48,8 @@ show, easy to play, honest, with reasons for their choices and some dialogue.
    opens only for something that weighs as much as what they fear.
 7. **They do their everyday job first.** The players came in for reasons of their own, so an offer of work
    comes up along the way.
-8. **Paid runs and recordings use `gpt-6.1-terra`,** the owner's base model. Its sheet was the owner's
-   clear pick of the four read on 2026-12-22. The app's default model is still `gpt-6-luna`, and changing
-   it is a change of its own, because the site's two prices change with it (ADR-021).
+8. **The default model is `gpt-6.1-terra`,** for the console, the site, paid runs and recordings. Its sheet
+   was the owner's clear pick of the four read on 2026-12-22. `--model` and `NPCFORGE_MODEL` still name another.
 
 ## Why
 
@@ -62,6 +62,10 @@ does, and it can be read aloud.
 
 ## Consequences
 
+- OpenAI lists `gpt-6.1-terra` at $1 per million input tokens and $5 per million output tokens (read
+  2026-12-24), ten times `gpt-6-luna`. A site on a paid model must be given those two prices (ADR-021,
+  decision 4). With the old ones it starts, and counts a tenth of what is spent. The caps of $2 a person and
+  $10 in all buy a tenth of the characters they did.
 - The writer copies the four traits from the brief. The app could fill them in, which would make them
   always right. That is a change of its own.
 - Nothing on the sheet says which brief entry an entry came from, so a check that a sheet follows its
