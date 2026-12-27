@@ -261,6 +261,12 @@ a {
   font-weight: normal;
   line-height: 1.25;
 }
+/* The writer opens its sheet with the name, which the page already prints above it. Only the look changes:
+   the page still hands over the whole text (ADR-017 decision 4). An old sheet opens with its first part, and
+   text follows that heading, so it stays. */
+.sheet section > h2:first-child:has(+ h3) {
+  display: none;
+}
 .sheet p {
   margin: 0.5rem 0;
 }

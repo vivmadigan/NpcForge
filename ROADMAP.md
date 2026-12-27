@@ -174,7 +174,7 @@ was built".
 - **A front end to click through** (epic 12, 2026-11-15). The two pages on made-up data. ADR-017,
   lessons 018 to 020 and `docs/design/epic-12-api-needs.md`.
 - **A forge in a cavern** (epic 13, 2026-11-16). The pages' look. ADR-018 and lessons 021 and 022.
-  Left open: the sheet still repeats the name. It no longer names brief fields (ADR-023).
+  The sheet no longer names brief fields (ADR-023), and the page shows the name once.
 - **The website makes real characters** (epic 14, 2026-11-19). The pages call `NpcForge.Api`. ADR-019
   and ADR-020. Left to my eyes: the paid make, save and reopen in the browser, the Aspire dashboard
   and the failure state's look.
